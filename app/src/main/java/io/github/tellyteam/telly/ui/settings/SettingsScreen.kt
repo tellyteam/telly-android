@@ -403,7 +403,7 @@ private fun VersionLine(onSevenPresses: () -> Unit) {
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title.uppercase(), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent, modifier = Modifier.padding(bottom = 6.dp))
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent, modifier = Modifier.padding(bottom = 6.dp))
         content()
     }
 }

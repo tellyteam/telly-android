@@ -44,7 +44,7 @@ object Telly {
     val Line = Color(0xFF2F3A4C)
     val Text = Color(0xFFE9EDF2)
     val Muted = Color(0xFF98A4B4)
-    val Faint = Color(0xFF6C788A)
+    val Faint = Color(0xFF8A96A8) // 4.5:1 or more on the background and on cards
     val Accent = Color(0xFF4FC3F7)
     val AccentInk = Color(0xFF062330)
     val AccentSoft = Color(0x294FC3F7) // ~16% accent, for selected/focused fills

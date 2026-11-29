@@ -217,7 +217,7 @@ private fun Header(
     val primaryFocus = remember { FocusRequester() }
     Column(Modifier.padding(start = PageInset).widthIn(max = 500.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(eyebrow.uppercase(), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent)
+            Text(eyebrow, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent)
             if (watched) WatchedBadge()
         }
         Text(

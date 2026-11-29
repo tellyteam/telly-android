@@ -402,7 +402,7 @@ private fun Billboard(
     Box(Modifier.fillMaxWidth().height(286.dp)) {
         FadedBackdrop(imageUrl, Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(0.66f))
         Column(Modifier.padding(start = PageInset, top = 40.dp).widthIn(max = 430.dp)) {
-            Text(eyebrow.uppercase(), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent)
+            Text(eyebrow, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent)
             Text(
                 title,
                 fontSize = 34.sp,
