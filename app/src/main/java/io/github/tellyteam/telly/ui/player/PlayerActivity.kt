@@ -17,6 +17,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.lifecycleScope
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -39,6 +40,9 @@ import androidx.media3.ui.PlayerView
 import io.github.tellyteam.telly.container
 import io.github.tellyteam.telly.data.Channel
 import io.github.tellyteam.telly.data.DeviceHealth
+import io.github.tellyteam.telly.data.NewEpisodes
+import io.github.tellyteam.telly.data.Series
+import io.github.tellyteam.telly.data.Source
 import io.github.tellyteam.telly.data.StallAdvice
 import java.util.concurrent.TimeUnit
 import io.github.tellyteam.telly.data.PlaybackRules
@@ -52,6 +56,8 @@ import io.github.tellyteam.telly.data.store.WatchProgressStore
 import io.github.tellyteam.telly.ui.DeviceKind
 import io.github.tellyteam.telly.ui.theme.TellyTheme
 import java.util.Locale
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen playback with telly's own controls (see [PlayerUi]).
@@ -61,8 +67,8 @@ import java.util.Locale
  * and aspect; ▲ reaches the scrubber in films and episodes; Back hides them, then leaves.
  *
  * Films and episodes resume where they were left and save their position as they play; in an
- * episode's last minute (the credits) a small prompt offers the next one. Aspect is remembered
- * per channel, film or series.
+ * episode's last minute (the credits) a prompt offers the next one, or says the series ends there.
+ * A season's last episode leads into the next season. Aspect is remembered per channel, film or series.
  */
 @OptIn(UnstableApi::class)
 class PlayerActivity : ComponentActivity() {
@@ -82,10 +88,18 @@ class PlayerActivity : ComponentActivity() {
     /** A key whose press was handled here; its release is swallowed too (so Back doesn't also exit). */
     private var swallowKeyUp: Int? = null
 
-    /** Last known position of the current film or episode, kept for when it changes under us. */
     /** Back hid the next-episode prompt for this item: no autoplay at its end either. */
     private var promptDismissed = false
     private val playbackSettings by lazy { PlaybackSettings(this) }
+
+    /**
+     * What follows the season's last episode: the next season and where in it to start, once
+     * looked up. Null while unknown or when nothing follows; [afterSeasonKnown] tells those apart.
+     */
+    private var afterSeason: Pair<List<Channel>, Int>? = null
+    private var afterSeasonKnown = false
+    private var afterSeasonJob: Job? = null
+    private val hasNext get() = player?.hasNextMediaItem() == true || afterSeason != null
 
     /** Time this item has played (ms), and whether Continue watching has it yet (PLAYBACK.md). */
     private var playedMs = 0L
@@ -109,6 +123,7 @@ class PlayerActivity : ComponentActivity() {
     private val actions = PlayerActions(
         playPause = { player?.let { it.playWhenReady = !it.playWhenReady }; resetHide() },
         next = { playNext() },
+        dismissPrompt = { dismissPrompt() },
         seekBy = { seekBy(it) },
         openPanel = { ui.panel = it; refreshTracks() },
         chooseAspect = { chooseAspect(it) },
@@ -302,15 +317,16 @@ class PlayerActivity : ComponentActivity() {
         if (!ui.overlay) {
             return when (code) {
                 in OK_KEYS -> {
-                    if (ui.nextPromptSecs != null) playNext() else showOverlay()
+                    when {
+                        ui.nextPromptSecs != null -> playNext()
+                        ui.seriesEnds -> finish()
+                        else -> showOverlay()
+                    }
                     true
                 }
                 KeyEvent.KEYCODE_BACK -> {
-                    if (ui.nextPromptSecs == null) return false // Back leaves the player
-                    // Back hides the prompt, and this item then stops at its end.
-                    promptDismissed = true
-                    ui.nextPromptSecs = null
-                    updateAutoAdvance()
+                    if (ui.nextPromptSecs == null && !ui.seriesEnds) return false // Back leaves the player
+                    dismissPrompt()
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
@@ -417,9 +433,11 @@ class PlayerActivity : ComponentActivity() {
                 ui.subtitle = "${ch.group} · ${ch.name}"
             }
         }
-        ui.nextTitle = if (!live) items.getOrNull(index + 1)?.name else null
         ui.nextPromptSecs = null
+        ui.seriesEnds = false
         promptDismissed = false
+        findAfterSeason()
+        refreshNext()
         updateAutoAdvance()
         // Live TV counts straight away; anything else once it has played for 30 s (the tick).
         playedMs = 0
@@ -487,17 +505,84 @@ class PlayerActivity : ComponentActivity() {
         container.lastWatched.save(heading, live, items, index, seriesId)
     }
 
-    /** Plays on into the next item only as PLAYBACK.md says; otherwise stops on this one's last frame. */
+    /**
+     * Plays on into the next item only as PLAYBACK.md says; otherwise stops on this one's last frame.
+     * The season's last episode, with the next season to follow, runs to its end instead (the
+     * player has nothing after it), and [listener] then starts the next season.
+     */
     private fun updateAutoAdvance() {
-        player?.pauseAtEndOfMediaItems = !live && !PlaybackRules.advanceAtEnd(true, playbackSettings.autoNext, promptDismissed)
+        val p = player ?: return
+        val advance = PlaybackRules.advanceAtEnd(hasNext, playbackSettings.autoNext, promptDismissed)
+        p.pauseAtEndOfMediaItems = !live && !(advance && (p.hasNextMediaItem() || afterSeason != null))
+    }
+
+    /** Back on the prompt or the end card: hidden for the rest of this item, which then stops at its end. */
+    private fun dismissPrompt() {
+        promptDismissed = true
+        ui.nextPromptSecs = null
+        ui.seriesEnds = false
+        updateAutoAdvance()
     }
 
     private fun playNext() {
         val p = player ?: return
-        if (!p.hasNextMediaItem()) return
+        if (!hasNext) return
         val duration = p.duration
         if (duration != C.TIME_UNSET) progress.markFinished(items[p.currentMediaItemIndex].streamUrl, duration)
-        p.seekToNextMediaItem()
+        if (p.hasNextMediaItem()) p.seekToNextMediaItem() else startAfterSeason()
+    }
+
+    /**
+     * On a season's last episode, looks up what follows it (the next season with episodes) from the
+     * saved series, or the provider if there's no saved copy. Nothing to do anywhere else.
+     */
+    private fun findAfterSeason() {
+        afterSeasonJob?.cancel()
+        afterSeason = null
+        afterSeasonKnown = false
+        val id = seriesId
+        val provider = provider as? Provider.Xtream
+        if (live || id == null || provider == null || index < items.lastIndex) {
+            afterSeasonKnown = true
+            return
+        }
+        val last = items[index].id
+        afterSeasonJob = lifecycleScope.launch {
+            val show = Series(id, heading, "", null, null)
+            val repo = container.channels
+            val saved = runCatching { repo.seriesData(provider, show, Source.CACHE) }.getOrNull()
+            // A saved copy from before the next season arrived would end the series too soon.
+            val after = saved?.let { NewEpisodes.after(it.seasons, last) }
+                ?: runCatching { repo.seriesData(provider, show, Source.NETWORK) }.getOrNull()?.let { NewEpisodes.after(it.seasons, last) }
+            if (index != items.lastIndex || items[index].id != last) return@launch
+            afterSeason = after?.let { (season, i) -> season.episodes to i }
+            afterSeasonKnown = true
+            refreshNext()
+            updateAutoAdvance()
+        }
+    }
+
+    /** What the prompt and the Next episode button name: the next episode, perhaps a new season's. */
+    private fun refreshNext() {
+        val next = if (live) null else items.getOrNull(index + 1) ?: afterSeason?.let { (episodes, i) -> episodes[i] }
+        ui.nextTitle = next?.name
+        ui.nextSeason = next?.group?.takeIf { next !== items.getOrNull(index + 1) && it != items[index].group && it.isNotBlank() }
+    }
+
+    /** The season's last episode is over: the next season takes its place as the playlist. */
+    private fun startAfterSeason() {
+        val p = player ?: return
+        val (episodes, start) = afterSeason ?: return
+        afterSeason = null
+        lastDurationMs = C.TIME_UNSET
+        items = episodes
+        container.playlist = episodes
+        index = start
+        p.setMediaItems(items.map(::mediaItem), index, progress.resumePosition(items[index].streamUrl))
+        p.prepare()
+        p.playWhenReady = true
+        // Continue watching moves on to the new season once it counts, as for any new item.
+        onItemChanged()
     }
 
     private fun saveProgress() {
@@ -526,9 +611,14 @@ class PlayerActivity : ComponentActivity() {
                 // Time actually playing: paused, buffering or seeking doesn't count.
                 if (p.isPlaying) playedMs += 500
                 recordIfLongEnough()
-                ui.nextPromptSecs = if (p.duration == C.TIME_UNSET || p.playbackState != Player.STATE_READY) null else PlaybackRules.promptSeconds(
-                    p.duration, p.currentPosition, p.hasNextMediaItem(), playbackSettings.autoNext, promptDismissed, live,
+                val known = p.duration != C.TIME_UNSET && p.playbackState == Player.STATE_READY
+                ui.nextPromptSecs = if (!known) null else PlaybackRules.promptSeconds(
+                    p.duration, p.currentPosition, hasNext, playbackSettings.autoNext, promptDismissed, live,
                 )
+                // The series' last episode: its credits say so rather than counting down to nothing.
+                ui.seriesEnds = known && seriesId != null && afterSeasonKnown && !hasNext && !promptDismissed &&
+                    p.duration - p.currentPosition in 1..PlaybackRules.PROMPT_MS
+                if (ui.nextPromptSecs != null) ui.promptFraction = 1f - (p.duration - p.currentPosition).toFloat() / PlaybackRules.PROMPT_MS
                 checkStall(p)
             }
             if (++ticks % 20 == 0) saveProgress()
@@ -553,6 +643,11 @@ class PlayerActivity : ComponentActivity() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             ui.buffering = playbackState == Player.STATE_BUFFERING
+            if (playbackState == Player.STATE_ENDED && !live) {
+                // Ran to the end of the playlist: the season's last episode is watched.
+                player?.let { p -> if (lastDurationMs != C.TIME_UNSET) progress.markFinished(items[p.currentMediaItemIndex].streamUrl, lastDurationMs) }
+                if (afterSeason != null && PlaybackRules.advanceAtEnd(true, playbackSettings.autoNext, promptDismissed)) startAfterSeason() else showOverlay()
+            }
             val now = SystemClock.elapsedRealtime()
             when (playbackState) {
                 Player.STATE_READY -> {
@@ -611,6 +706,7 @@ class PlayerActivity : ComponentActivity() {
             ui.banner = false
             ui.panel = Panel.NONE
             ui.nextPromptSecs = null
+            ui.seriesEnds = false
         }
     }
 

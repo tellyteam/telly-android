@@ -3,7 +3,9 @@ package io.github.tellyteam.telly.ui.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,7 +85,13 @@ class PlayerUiState {
     var title by mutableStateOf("")
     var subtitle by mutableStateOf<String?>(null)
     var nextTitle by mutableStateOf<String?>(null)
+    /** The next episode's season when it starts a new one ("Season 2"). */
+    var nextSeason by mutableStateOf<String?>(null)
     var nextPromptSecs by mutableStateOf<Int?>(null)
+    /** How far through the prompt's minute, 0..1, for its sweep. */
+    var promptFraction by mutableStateOf(0f)
+    /** The credits of the series' last episode: a card says so instead of the prompt. */
+    var seriesEnds by mutableStateOf(false)
     var aspect by mutableStateOf<Aspect>(Aspect.Original)
     var adjustingCustom by mutableStateOf(false)
     var audio by mutableStateOf(emptyList<TrackOption>())
@@ -104,6 +112,8 @@ class Failure(val title: String, val detail: String, val nextChannel: Boolean)
 class PlayerActions(
     val playPause: () -> Unit,
     val next: () -> Unit,
+    /** Back on the prompt or the end card (touch: its ✕). */
+    val dismissPrompt: () -> Unit = {},
     val seekBy: (Long) -> Unit,
     val openPanel: (Panel) -> Unit,
     val chooseAspect: (Aspect) -> Unit,
@@ -150,23 +160,23 @@ fun PlayerUi(state: PlayerUiState, provider: Provider?, actions: PlayerActions, 
             }
         }
 
-        // The small credits prompt (overlay hidden); the overlay has its own Next button.
-        val secs = state.nextPromptSecs
-        if (secs != null && !state.overlay && state.panel == Panel.NONE) {
-            Column(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .graphicsLayer { alpha = 0.9f }
-                    .clip(Telly.RowShape)
-                    .background(Color(0x99101418))
-                    .border(1.dp, Telly.Accent, Telly.RowShape)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .width(220.dp),
-            ) {
-                Text("▶ Next in ${secs}s  ·  OK", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                state.nextTitle?.let { Text(it, fontSize = 10.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
+        // The credits: the next episode, or the end of the series. Out of the way of the controls.
+        val showPrompt = !state.overlay && state.panel == Panel.NONE && state.failure == null
+        AnimatedVisibility(
+            showPrompt && state.nextPromptSecs != null,
+            enter = slideInVertically { it / 3 } + fadeIn(tween(220)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.align(Alignment.BottomEnd),
+        ) {
+            NextEpisodeCard(state, actions)
+        }
+        AnimatedVisibility(
+            showPrompt && state.seriesEnds,
+            enter = slideInVertically { it / 3 } + fadeIn(tween(220)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.align(Alignment.BottomEnd),
+        ) {
+            SeriesEndCard(state, actions)
         }
 
         // Live zapping: a small channel banner instead of the full controls.
