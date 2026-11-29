@@ -51,7 +51,7 @@ import io.github.tellyteam.telly.ui.home.PillButton
 import io.github.tellyteam.telly.ui.theme.Telly
 
 /** Downloader (AFTVnews) code that always fetches the latest release. */
-private const val DOWNLOADER_CODE = "3327748"
+private const val DOWNLOADER_CODE = "2832418"
 
 @Composable
 fun SettingsScreen(

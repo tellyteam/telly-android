@@ -24,7 +24,7 @@ telly is also on [iPad and Mac](https://github.com/tellyteam/telly-apple) and
 2. Go to **Settings → My Fire TV → Developer options → Install unknown apps** and turn on
    **Downloader**. (If you can't see Developer options: **Settings → My Fire TV → About**, then
    press OK on your device name seven times.)
-3. Open Downloader and enter the code **`3327748`** (or `aftv.news/3327748`), or this address:
+3. Open Downloader and enter the code **`2832418`** (or `aftv.news/2832418`), or this address:
 
    ```
    https://github.com/tellyteam/telly-android-releases/releases/latest/download/telly.apk
