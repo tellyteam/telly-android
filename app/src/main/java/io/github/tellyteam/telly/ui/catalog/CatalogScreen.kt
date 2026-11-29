@@ -58,6 +58,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.tellyteam.telly.data.CategoryNews
@@ -480,7 +481,7 @@ private fun <T> PosterPane(
     Column(Modifier.fillMaxSize().padding(top = 22.dp)) {
         Row(Modifier.padding(start = 8.dp, end = 40.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             if (heading.isNotEmpty()) Text(heading, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Telly.Text, maxLines = 1, modifier = Modifier.padding(end = 12.dp))
-            Text(meta, fontSize = 13.sp, color = Telly.Muted, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(meta, fontSize = 13.sp, color = Telly.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 16.dp))
             if (chips != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), content = chips)
         }
         // A fresh grid (scrolled to the top) for each entry.
