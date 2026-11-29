@@ -36,6 +36,9 @@ import io.github.tellyteam.telly.data.Series
 import io.github.tellyteam.telly.data.SeriesGroup
 import io.github.tellyteam.telly.data.Source
 import io.github.tellyteam.telly.data.xtream.XtreamParser
+import io.github.tellyteam.telly.data.store.CategoryKind
+import io.github.tellyteam.telly.data.store.CategoryPrefs
+import io.github.tellyteam.telly.data.store.CategoryStore
 import io.github.tellyteam.telly.data.store.FavouritesStore
 import io.github.tellyteam.telly.data.store.LastWatchedStore
 import io.github.tellyteam.telly.data.DeviceHealth
@@ -58,6 +61,7 @@ import io.github.tellyteam.telly.data.sync.PlusStatus
 import io.github.tellyteam.telly.data.sync.SyncException
 import io.github.tellyteam.telly.data.sync.SyncLocal
 import io.github.tellyteam.telly.data.sync.SyncWatched
+import io.github.tellyteam.telly.data.sync.SyncArrangement
 import kotlinx.coroutines.delay
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -918,11 +922,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** One provider's records, for sync: the provider in use's live ones, any other's as saved. */
-    private class Records(val id: String, val progress: WatchProgressStore, val history: LastWatchedStore, val favourites: FavouritesStore, val watched: WatchedStore) {
+    private class Records(
+        val id: String, val progress: WatchProgressStore, val history: LastWatchedStore, val favourites: FavouritesStore, val watched: WatchedStore,
+        val categories: CategoryStore,
+    ) {
         fun local() = SyncLocal.Local(
             progress.all(), history.history.value, favourites.keys.value, favourites.changes, history.removed, history.cleared,
             watched.marks.value.mapValues { (_, m) -> SyncWatched(m.at, m.on, m.episode) },
+            categories.stored().entries.associate { (kind, p) -> kind.wire to SyncArrangement(p.pinned, p.hidden.toList(), p.at) },
         )
+
+        /** Arrangements sync brought that are newer than this device's. */
+        fun takeCategories(next: Map<String, SyncArrangement>) {
+            val mine = categories.stored()
+            categories.replace(
+                CategoryKind.entries.mapNotNull { kind ->
+                    val a = next[kind.wire] ?: return@mapNotNull null
+                    if (a.at <= (mine[kind]?.at ?: -1)) return@mapNotNull null
+                    kind to CategoryPrefs(a.pinned, a.hidden.toSet() - a.pinned.toSet(), a.at)
+                }.toMap(),
+            )
+        }
     }
 
     /**
@@ -943,8 +963,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val active = _activeId.value
             val records = providers.associate { saved ->
                 SyncCrypto.providerTag(keys, saved.provider.syncIdentity) to
-                    if (saved.id == active) Records(saved.id, container.watchProgress, container.lastWatched, container.favourites, container.watched)
-                    else Records(saved.id, WatchProgressStore(app, saved.id), LastWatchedStore(app, saved.id), FavouritesStore(app, saved.id), WatchedStore(app, saved.id))
+                    if (saved.id == active) Records(saved.id, container.watchProgress, container.lastWatched, container.favourites, container.watched, container.categories)
+                    else Records(saved.id, WatchProgressStore(app, saved.id), LastWatchedStore(app, saved.id), FavouritesStore(app, saved.id), WatchedStore(app, saved.id), CategoryStore(app, saved.id))
             }
             val locals = records.mapValues { it.value.local() }
             // A version 1 parcel doesn't say whose it is, so it's read as this device's provider only
@@ -966,6 +986,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 r.history.replace(next.history, next.removed, next.cleared)
                 r.favourites.replace(next.favourites, next.listChanges)
                 r.watched.replace(next.watched.mapValues { (_, w) -> WatchedStore.Mark(w.at, w.on, w.episode) })
+                r.takeCategories(next.categories)
                 // A series watched to the end on another device is recorded here without waiting for a refresh.
                 if (isActive) SyncLocal.seriesChanged(locals.getValue(tag), next).takeIf { it.isNotEmpty() }?.let(::checkForNewEpisodes)
             }

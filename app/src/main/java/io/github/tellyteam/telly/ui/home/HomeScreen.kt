@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.tellyteam.telly.data.CategoryNews
 import io.github.tellyteam.telly.data.Channel
 import io.github.tellyteam.telly.data.ChannelGroup
 import io.github.tellyteam.telly.data.PlaybackRules
@@ -160,6 +161,12 @@ fun HomeScreen(
     favourites: List<String>,
     actions: HomeActions,
     plusReminder: Boolean = false,
+    /**
+     * What Recently added on Films and Series was last looked at up to (provider times, 0 if
+     * never), for NEW on the Recently added rows. Showing Home doesn't count as looking.
+     */
+    recentSeenFilms: Long = 0,
+    recentSeenSeries: Long = 0,
 ) {
     val favouriteSet = remember(favourites) { favourites.toSet() }
     val continueItems = remember(history, progressVersion) {
@@ -262,6 +269,7 @@ fun HomeScreen(
                             onFavourite = { actions.toggleFavourite(FavouritesStore.film(film)) },
                             favourite = FavouritesStore.film(film) in favouriteSet,
                             watched = FavouritesStore.film(film) in LocalWatched.current,
+                            isNew = CategoryNews.isNew(film.added, recentSeenFilms.takeIf { it > 0 }),
                         )
                     }
                 }
@@ -276,6 +284,7 @@ fun HomeScreen(
                             onFavourite = { actions.toggleFavourite(FavouritesStore.series(s)) },
                             favourite = FavouritesStore.series(s) in favouriteSet,
                             watched = FavouritesStore.series(s) in LocalWatched.current,
+                            isNew = CategoryNews.isNew(s.added, recentSeenSeries.takeIf { it > 0 }),
                         )
                     }
                 }

@@ -24,6 +24,8 @@ object SyncLocal {
         val cleared: Long = 0,
         /** The record of watched titles, by My List key. */
         val watched: Map<String, SyncWatched> = emptyMap(),
+        /** How categories are arranged, by kind (`live`, `films`, `series`); only kinds arranged here. */
+        val categories: Map<String, SyncArrangement> = emptyMap(),
     )
 
     /**
@@ -82,7 +84,7 @@ object SyncLocal {
         local.favourites.forEach { k -> if (SyncParcel.isSyncableKey(k)) list[k] = (local.listChanges[k]?.first ?: 0L) to true }
 
         val watched = local.watched.filterKeys(SyncParcel::isSyncableKey)
-        return SyncParcel.trim(SyncParcel(now, progress, history.values.toList(), list, local.cleared, watched), now)
+        return SyncParcel.trim(SyncParcel(now, progress, history.values.toList(), list, local.cleared, watched, local.categories), now)
     }
 
     /** This device's records after taking in [merged]. Only newer things replace local ones. */
@@ -127,6 +129,10 @@ object SyncLocal {
         val watched = local.watched.filterValues { SyncParcel.keptAfterClear(it.at, cleared) }.toMutableMap()
         merged.watched.forEach { (k, v) -> if ((watched[k]?.at ?: -1) < v.at) watched[k] = v }
 
-        return Local(progress, history, on, changes, removed, cleared, watched)
+        // An arrangement from before sync carried one has time 0, so it never replaces one made here.
+        val categories = local.categories.toMutableMap()
+        merged.categories.forEach { (k, v) -> if ((categories[k]?.at ?: -1) < v.at) categories[k] = v }
+
+        return Local(progress, history, on, changes, removed, cleared, watched, categories)
     }
 }

@@ -5,6 +5,8 @@ import io.github.tellyteam.telly.data.store.LastWatchedStore.LastWatched
 import io.github.tellyteam.telly.data.store.WatchProgressStore.Progress
 import io.github.tellyteam.telly.data.sync.SyncCrypto.toHex
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import io.github.tellyteam.telly.data.Provider
 import io.github.tellyteam.telly.data.syncIdentity
 import org.junit.Assert.assertEquals
@@ -124,6 +126,30 @@ class SyncParcelTest {
         assertEquals(setOf("series:88", "film:5", "film:6"), m.watched.keys)
         assertEquals(own.watched, SyncParcel.merge(own, listOf(SyncParcel(at = 50)), 100).watched)
         assertEquals(setOf("series:88"), SyncParcel.merge(own, listOf(SyncParcel(cleared = 7)), 100).watched.keys)
+    }
+
+    @Test
+    fun `category arrangements round trip, merge newest-wins per kind, and an older app removes nothing`() {
+        val own = SyncParcel(categories = mapOf("films" to SyncArrangement(listOf("Cinema"), listOf("Karaoke"), 10), "live" to SyncArrangement(listOf("News"), at = 0)))
+        val back = SyncParcel.parseSection(Json.parseToJsonElement(own.sectionObject().toString()) as JsonObject, 0)
+        assertEquals(own.categories, back.categories)
+        val other = SyncParcel(categories = mapOf("films" to SyncArrangement(listOf("Action", "Cinema"), at = 20), "live" to SyncArrangement(listOf("Sport"), at = 0), "series" to SyncArrangement(listOf("Crime"), at = 0)))
+        val merged = SyncParcel.merge(own, listOf(other), 100).categories
+        assertEquals(listOf("Action", "Cinema"), merged.getValue("films").pinned)
+        // A tie (both from before sync carried them) keeps this device's own…
+        assertEquals(listOf("News"), merged.getValue("live").pinned)
+        // …but a kind this device never arranged takes another's.
+        assertEquals(listOf("Crime"), merged.getValue("series").pinned)
+        assertEquals(own.categories, SyncParcel.merge(own, listOf(SyncParcel(at = 50)), 100).categories)
+    }
+
+    @Test
+    fun `category arrangements drop unknown kinds and odd names`() {
+        val raw = """{"categories":{"films":{"pinned":["Cinema",3,"","Cinema"],"hidden":["${"x".repeat(201)}"],"at":5},"radio":{"pinned":["A"],"at":1},"series":{"pinned":["B"]}}}"""
+        val p = SyncParcel.parseSection(Json.parseToJsonElement(raw) as JsonObject, 0)
+        assertEquals(mapOf("films" to SyncArrangement(listOf("Cinema"), emptyList(), 5)), p.categories)
+        // A section without one writes nothing, as before.
+        assertFalse("categories" in SyncParcel().sectionObject())
     }
 
     @Test

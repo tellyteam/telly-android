@@ -36,6 +36,9 @@ data class SyncProgress(val positionMs: Long, val durationMs: Long, val at: Long
 /** Whether a title is watched, since [at]; [episode] is where a series was watched up to (empty for a film). */
 data class SyncWatched(val at: Long, val on: Boolean, val episode: String = "")
 
+/** How one kind's categories are arranged (pinned first, in order; hidden left out), changed at [at]. */
+data class SyncArrangement(val pinned: List<String> = emptyList(), val hidden: List<String> = emptyList(), val at: Long = 0)
+
 /**
  * One provider's share of what a device syncs (telly-sync PROTOCOL.md): positions, history and
  * My List, by the provider's own ids. Version 1 parcels were exactly one of these; see [SyncBundle].
@@ -50,6 +53,8 @@ data class SyncParcel(
     val cleared: Long = 0,
     /** `film:<id>` or `series:<id>` → watched or not (PLAYBACK.md, Watched titles). */
     val watched: Map<String, SyncWatched> = emptyMap(),
+    /** `live`, `films` or `series` → how its categories are arranged (PROTOCOL.md, `categories`). */
+    val categories: Map<String, SyncArrangement> = emptyMap(),
 ) {
     /** Version 1's parcel, which is a section with `v` and `at` beside it. */
     fun toJson(): String = JsonObject(mapOf("v" to JsonPrimitive(1), "at" to JsonPrimitive(at)) + sectionObject()).toString()
@@ -76,6 +81,16 @@ data class SyncParcel(
             watched.forEach { (k, v) -> put(k, buildJsonArray { add(JsonPrimitive(v.at)); add(JsonPrimitive(v.on)); add(JsonPrimitive(v.episode)) }) }
         })
         put("cleared", cleared)
+        // Only when there's an arrangement, so a section without one reads as it always has.
+        if (categories.isNotEmpty()) put("categories", buildJsonObject {
+            categories.forEach { (kind, a) ->
+                put(kind, buildJsonObject {
+                    put("pinned", buildJsonArray { a.pinned.forEach { add(JsonPrimitive(it)) } })
+                    put("hidden", buildJsonArray { a.hidden.forEach { add(JsonPrimitive(it)) } })
+                    put("at", a.at)
+                })
+            }
+        })
     }
 
     companion object {
@@ -83,6 +98,9 @@ data class SyncParcel(
         const val MAX_HISTORY = 40
         const val MAX_LIST = 2000
         const val MAX_WATCHED = 2000
+        const val MAX_CATEGORY_NAMES = 200
+        const val MAX_CATEGORY_NAME = 200
+        val CATEGORY_KINDS = setOf("live", "films", "series")
 
         /** Removals are shared for this long, then forgotten. */
         const val TOMBSTONE_MS = 90L * 86_400_000
@@ -149,7 +167,18 @@ data class SyncParcel(
                     if (episode.isEmpty() || isSyncableId(episode)) put(k, SyncWatched(at, on, episode))
                 }
             }
-            return SyncParcel(at, progress, history, list, time(raw["cleared"]) ?: 0, watched)
+            val categories = buildMap {
+                (raw["categories"] as? JsonObject).entries().forEach { (kind, v) ->
+                    val o = v as? JsonObject ?: return@forEach
+                    if (kind !in CATEGORY_KINDS) return@forEach
+                    val at = time(o["at"]) ?: return@forEach
+                    fun names(key: String) = (o[key] as? JsonArray).orEmpty().mapNotNull { e ->
+                        (e as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() && it.length <= MAX_CATEGORY_NAME }
+                    }.distinct().take(MAX_CATEGORY_NAMES)
+                    put(kind, SyncArrangement(names("pinned"), names("hidden"), at))
+                }
+            }
+            return SyncParcel(at, progress, history, list, time(raw["cleared"]) ?: 0, watched, categories)
         }
 
         /** Keeps a parcel within its limits and drops removals older than [TOMBSTONE_MS]. */
@@ -164,6 +193,10 @@ data class SyncParcel(
                 cleared = p.cleared,
                 watched = p.watched.entries.filter { fresh(it.value.at, !it.value.on) && keptAfterClear(it.value.at, p.cleared) }
                     .sortedByDescending { it.value.at }.take(MAX_WATCHED).associate { it.key to it.value },
+                categories = p.categories.filterKeys { it in CATEGORY_KINDS }.mapValues { (_, a) ->
+                    fun List<String>.fit() = filter { it.isNotEmpty() && it.length <= MAX_CATEGORY_NAME }.distinct().take(MAX_CATEGORY_NAMES)
+                    SyncArrangement(a.pinned.fit(), a.hidden.fit(), a.at)
+                },
             )
         }
 
@@ -173,6 +206,8 @@ data class SyncParcel(
             val list = own.list.toMutableMap()
             val watched = own.watched.toMutableMap()
             val history = LinkedHashMap<String, SyncEntry>().apply { own.history.forEach { put(it.slot, it) } }
+            // Each kind's arrangement travels whole: the newest wins, as one entry.
+            val categories = own.categories.toMutableMap()
             var cleared = own.cleared
             for (p in others) {
                 cleared = maxOf(cleared, p.cleared)
@@ -180,8 +215,9 @@ data class SyncParcel(
                 p.list.forEach { (k, v) -> if ((list[k]?.first ?: -1) < v.first) list[k] = v }
                 p.watched.forEach { (k, v) -> if ((watched[k]?.at ?: -1) < v.at) watched[k] = v }
                 p.history.forEach { h -> if ((history[h.slot]?.at ?: -1) < h.at) history[h.slot] = h }
+                p.categories.forEach { (k, v) -> if ((categories[k]?.at ?: -1) < v.at) categories[k] = v }
             }
-            return trim(SyncParcel(now, progress, history.values.toList(), list, cleared, watched), now)
+            return trim(SyncParcel(now, progress, history.values.toList(), list, cleared, watched, categories), now)
         }
     }
 }

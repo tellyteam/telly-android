@@ -45,6 +45,9 @@ import io.github.tellyteam.telly.ui.settings.SettingsScreen
 import io.github.tellyteam.telly.data.store.LastWatchedStore
 import io.github.tellyteam.telly.data.Series
 import io.github.tellyteam.telly.data.store.CategoryKind
+import io.github.tellyteam.telly.data.store.CategoryPrefs
+import io.github.tellyteam.telly.data.store.CategorySeen
+import io.github.tellyteam.telly.data.CategoryNews
 import io.github.tellyteam.telly.data.store.FavouritesStore
 import io.github.tellyteam.telly.ui.catalog.CatalogScreen
 import io.github.tellyteam.telly.ui.catalog.PosterSpec
@@ -178,6 +181,16 @@ class MainActivity : ComponentActivity() {
         val history by container.lastWatched.history.collectAsStateWithLifecycle()
         val progressVersion by container.watchProgress.changes.collectAsStateWithLifecycle()
         val arrangement by container.categories.state.collectAsStateWithLifecycle()
+        val categorySeen by container.categorySeen.state.collectAsStateWithLifecycle()
+        // Day one marks every category seen as it stands, so counts start from the next refresh.
+        LaunchedEffect(films) {
+            val list = (films as? Load.Done)?.value ?: return@LaunchedEffect
+            container.categorySeen.update(CategoryKind.FILMS) { CategoryNews.baselined(it, list.map { g -> g.name to g.channels }) { c -> c.added } }
+        }
+        LaunchedEffect(series) {
+            val list = (series as? Load.Done)?.value ?: return@LaunchedEffect
+            container.categorySeen.update(CategoryKind.SERIES) { CategoryNews.baselined(it, list.map { g -> g.name to g.series }) { c -> c.added } }
+        }
         val account by vm.account.collectAsStateWithLifecycle()
         val sync by vm.sync.collectAsStateWithLifecycle()
         val syncUnlocked by vm.syncUnlocked.collectAsStateWithLifecycle()
@@ -266,7 +279,12 @@ class MainActivity : ComponentActivity() {
                     Destination.HOME -> {
                         val reminder by vm.plusReminder.collectAsStateWithLifecycle()
                         val sync by vm.sync.collectAsStateWithLifecycle()
-                        HomeScreen(history, progress, progressVersion, shelves, favourites, actions, plusReminder = reminder && sync.plus?.until == null)
+                        HomeScreen(
+                            history, progress, progressVersion, shelves, favourites, actions,
+                            plusReminder = reminder && sync.plus?.until == null,
+                            recentSeenFilms = categorySeen[CategoryKind.FILMS]?.recent ?: 0,
+                            recentSeenSeries = categorySeen[CategoryKind.SERIES]?.recent ?: 0,
+                        )
                     }
                     Destination.SEARCH -> SearchScreen(shelves, favourites, actions)
                     Destination.MY_LIST -> MyListScreen(shelves, favourites, actions)
@@ -316,46 +334,55 @@ class MainActivity : ComponentActivity() {
                         onSendToTv = if (DeviceKind.isTouch(this@MainActivity)) vm::sendToTv else null,
                     )
                     Destination.SERIES -> {
-                        val groups = remember(series, arrangement) {
-                            series.map { list -> container.categories[CategoryKind.SERIES].arrange(list) { it.name }.map { it.name to it.series } }
-                        }
+                        val groups = remember(series) { series.map { list -> list.map { it.name to it.series } } }
                         CatalogScreen(
                             title = "Series",
+                            noun = "series",
                             groups = groups,
-                            spec = remember { PosterSpec<Series>({ it.id }, { it.name }, { it.coverUrl }, FavouritesStore::series) },
+                            prefs = arrangement[CategoryKind.SERIES] ?: CategoryPrefs(),
+                            seen = categorySeen[CategoryKind.SERIES] ?: CategorySeen(),
+                            spec = remember { PosterSpec<Series>({ it.id }, { it.name }, { it.coverUrl }, FavouritesStore::series, added = { it.added }) },
                             favourites = favourites,
                             updating = updating > 0,
                             onOpen = vm::openSeries,
                             onToggleFavourite = container.favourites::toggle,
+                            onTogglePinned = { container.categories.togglePinned(CategoryKind.SERIES, it) },
+                            onSeen = { container.categorySeen.update(CategoryKind.SERIES, it) },
                             onRetry = { vm.loadSeries(force = true) },
                         )
                     }
                     Destination.FILMS -> {
-                        val groups = remember(films, arrangement) {
-                            films.map { list -> container.categories[CategoryKind.FILMS].arrange(list) { it.name }.map { it.name to it.channels } }
-                        }
+                        val groups = remember(films) { films.map { list -> list.map { it.name to it.channels } } }
                         CatalogScreen(
                             title = "Films",
+                            noun = "films",
                             groups = groups,
+                            prefs = arrangement[CategoryKind.FILMS] ?: CategoryPrefs(),
+                            seen = categorySeen[CategoryKind.FILMS] ?: CategorySeen(),
                             spec = PosterSpec(
                                 { it.id }, { it.name }, { it.logoUrl }, FavouritesStore::film,
                                 progress = { film -> progressVersion.let { progress.get(film.streamUrl)?.takeIf { !it.finished }?.fraction } },
+                                added = { it.added },
                             ),
                             favourites = favourites,
                             updating = updating > 0,
                             onOpen = vm::openFilm,
                             onToggleFavourite = container.favourites::toggle,
+                            onTogglePinned = { container.categories.togglePinned(CategoryKind.FILMS, it) },
+                            onSeen = { container.categorySeen.update(CategoryKind.FILMS, it) },
                             onRetry = { vm.loadFilms(force = true) },
                         )
                     }
                     else -> LiveScreen(
                         provider = s.provider,
-                        live = remember(s.live, arrangement) { container.categories[CategoryKind.LIVE].arrange(s.live) { it.name } },
                         allLive = s.live,
+                        prefs = arrangement[CategoryKind.LIVE] ?: CategoryPrefs(),
                         favourites = favourites,
                         updating = updating > 0,
                         onPlay = actions.playChannel,
                         onToggleFavourite = container.favourites::toggle,
+                        onTogglePinned = { container.categories.togglePinned(CategoryKind.LIVE, it) },
+                        lastChannel = remember(history) { history.firstOrNull { it.live }?.current },
                     )
                 }
             }

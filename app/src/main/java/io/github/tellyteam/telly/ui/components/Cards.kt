@@ -172,6 +172,8 @@ fun PosterCard(
     watched: Boolean = false,
     /** In My List a watched poster is dimmed a little; the label and title stay at full strength. */
     dimmed: Boolean = false,
+    /** NEW: added since the user last looked. */
+    isNew: Boolean = false,
 ) {
     Column(Modifier.width(118.dp)) {
         Box(
@@ -192,7 +194,8 @@ fun PosterCard(
             }
             if (favourite) Star(Modifier.align(Alignment.TopEnd))
             if (watched) WatchedBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
-            else if (progress != null) CardProgress(progress, Modifier.align(Alignment.BottomCenter))
+            else if (isNew) NewBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+            if (!watched && progress != null) CardProgress(progress, Modifier.align(Alignment.BottomCenter))
         }
         Text(
             title,
@@ -309,6 +312,19 @@ fun WatchedBadge(modifier: Modifier = Modifier) {
         fontWeight = FontWeight.SemiBold,
         color = Color.White,
         modifier = modifier.background(Color(0xB30A0E14), Telly.SmallShape).padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+/** "NEW", on a poster added since the user last looked. */
+@Composable
+fun NewBadge(modifier: Modifier = Modifier) {
+    Text(
+        "NEW",
+        fontSize = 9.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 0.8.sp,
+        color = Telly.AccentInk,
+        modifier = modifier.background(Telly.Accent, Telly.SmallShape).padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }
 

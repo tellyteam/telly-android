@@ -8,11 +8,14 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.json.Json
 
 @Serializable
-enum class CategoryKind(val label: String) { LIVE("Live TV"), SERIES("Series"), FILMS("Films") }
+enum class CategoryKind(val label: String, val wire: String) { LIVE("Live TV", "live"), SERIES("Series", "series"), FILMS("Films", "films") }
 
-/** Categories the user pinned to the top (in the order pinned) or hid, by name. */
+/**
+ * Categories the user pinned to the top (in the order pinned) or hid, by name. [at] is when they
+ * last changed (0 for an arrangement made before sync carried it), for sync's newest-wins.
+ */
 @Serializable
-data class CategoryPrefs(val pinned: List<String> = emptyList(), val hidden: Set<String> = emptySet()) {
+data class CategoryPrefs(val pinned: List<String> = emptyList(), val hidden: Set<String> = emptySet(), val at: Long = 0) {
     fun isPinned(name: String) = name in pinned
     fun isHidden(name: String) = name in hidden
 
@@ -55,8 +58,20 @@ class CategoryStore(private val context: Context, scope: String? = null) {
 
     fun reset(kind: CategoryKind) = update(kind) { CategoryPrefs() }
 
-    private fun update(kind: CategoryKind, change: (CategoryPrefs) -> CategoryPrefs) {
-        val updated = _state.value + (kind to change(get(kind)))
+    /** The kinds arranged on this device, as stored (for sync). */
+    fun stored(): Map<CategoryKind, CategoryPrefs> = _state.value
+
+    /** Takes in arrangements from sync, as they are (their own times). */
+    fun replace(changes: Map<CategoryKind, CategoryPrefs>) {
+        if (changes.isEmpty()) return
+        save(_state.value + changes)
+    }
+
+    /** A change made here, stamped now. */
+    private fun update(kind: CategoryKind, change: (CategoryPrefs) -> CategoryPrefs) =
+        save(_state.value + (kind to change(get(kind)).copy(at = System.currentTimeMillis())))
+
+    private fun save(updated: Map<CategoryKind, CategoryPrefs>) {
         _state.value = updated
         prefs.edit().putString(KEY, json.encodeToString(serializer, updated)).apply()
     }

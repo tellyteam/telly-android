@@ -1,5 +1,18 @@
 package io.github.tellyteam.telly.ui.live
 
+import android.widget.Toast
+import androidx.compose.foundation.focusGroup
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import io.github.tellyteam.telly.data.store.CategoryPrefs
+import io.github.tellyteam.telly.data.store.LastWatchedStore
+import io.github.tellyteam.telly.ui.components.CategoryBadge
+import io.github.tellyteam.telly.ui.components.CategoryRailHeading
+import io.github.tellyteam.telly.ui.components.CategoryRailItem
+
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
@@ -57,37 +70,63 @@ import io.github.tellyteam.telly.ui.theme.Telly
 import io.github.tellyteam.telly.ui.theme.TvTextField
 
 private const val FAVOURITES = "★ Favourites"
+private const val ALL = "All channels"
 
 /**
  * Live TV as a dense list (agreed in the mockup): categories, then channels, then a preview of
  * the focused channel. Built for fast channel-surfing: only the preview redraws as focus moves.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun LiveScreen(
     provider: Provider,
-    /** Categories as the user arranged them (pinned first, hidden left out). */
-    live: List<ChannelGroup>,
-    /** Every channel, so favourites from hidden categories still show. */
+    /** Every category, in the provider's order (favourites from hidden categories still show). */
     allLive: List<ChannelGroup>,
+    /** How the user arranged Live TV's categories: pinned first, hidden left out. */
+    prefs: CategoryPrefs,
     favourites: List<String>,
     updating: Boolean,
     onPlay: (List<Channel>, Int) -> Unit,
     onToggleFavourite: (String) -> Unit,
+    onTogglePinned: (String) -> Unit = {},
+    /** The channel watched last, which the page opens on. */
+    lastChannel: LastWatchedStore.Item? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     val favouriteSet = remember(favourites) { favourites.toSet() }
     val searchFocus = remember { FocusRequester() }
+    val context = LocalContext.current
 
-    // Favourites always first, even when empty, newest first (PLAYBACK.md, Lists); rebuilt only when either changes.
+    // The list keeps the order it opened with: pinning moves a category next time, not under the remote.
+    val openedPinned = remember { prefs.pinned }
+    val live = remember(allLive, openedPinned, prefs.hidden) { CategoryPrefs(openedPinned, prefs.hidden).arrange(allLive) { it.name } }
+    val pinnedCount = remember(live, openedPinned) { live.count { it.name in openedPinned } }
+
+    // Favourites always first, even when empty, newest first (PLAYBACK.md, Lists), then every
+    // channel; rebuilt only when either changes.
     val groups = remember(live, allLive, favourites) {
         val byKey = allLive.asSequence().flatMap { it.channels }.associateBy(FavouritesStore::live)
         val favs = favourites.asReversed().mapNotNull { byKey[it] }
-        listOf(ChannelGroup(FAVOURITES, favs)) + live
+        listOf(ChannelGroup(FAVOURITES, favs), ChannelGroup(ALL, live.asSequence().flatMap { it.channels }.distinctBy { it.id }.toList())) + live
     }
-    // Opens on Favourites when there are some, otherwise on the first category.
+    // Opens where the user left off: Favourites when there are some, otherwise the last channel's
+    // category, otherwise the first category.
     val selected = groups.firstOrNull { it.name == selectedName }
-        ?: groups.firstOrNull { it.channels.isNotEmpty() } ?: groups.firstOrNull()
+        ?: groups.first().takeIf { it.channels.isNotEmpty() }
+        ?: live.firstOrNull { it.name == lastChannel?.group }
+        ?: live.firstOrNull()
+        ?: groups[1]
+    val categoryFocus = remember { HashMap<String, FocusRequester>() }
+    fun categoryRequester(name: String) = categoryFocus.getOrPut(name) { FocusRequester() }
+    val categoryList = rememberLazyListState()
+    val startFocus = remember { FocusRequester() }
+    fun togglePin(name: String) {
+        val was = name in prefs.pinned
+        onTogglePinned(name)
+        val shown = ChannelNames.category(name)
+        Toast.makeText(context, if (was) "$shown unpinned" else "$shown pinned. It moves to the top next time you open Live TV.", Toast.LENGTH_SHORT).show()
+    }
     val q = query.trim()
     val results by produceState<List<Channel>?>(null, q, live) {
         if (q.isEmpty()) {
@@ -175,19 +214,24 @@ fun LiveScreen(
                 focusRequester = searchFocus,
                 onChange = { query = it },
             )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                itemsIndexed(groups, key = { _, g -> g.name }) { _, g ->
-                    val isSelected = results == null && g == selected
-                    CategoryItem(
-                        modifier = Modifier,
-                        name = if (g.name == FAVOURITES) g.name else ChannelNames.category(g.name),
-                        count = g.channels.size,
-                        selected = isSelected,
+            LazyColumn(state = categoryList, verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                itemsIndexed(groups, key = { _, g -> g.name }) { index, g ->
+                    val category = g.name.takeIf { index >= 2 }
+                    // The same headings as Films and Series: Pinned, then All categories.
+                    if (index == 2 && pinnedCount > 0) CategoryRailHeading("Pinned")
+                    if (index == 2 + pinnedCount) CategoryRailHeading("All categories")
+                    CategoryRailItem(
+                        name = if (category == null) g.name else ChannelNames.category(g.name),
+                        badge = CategoryBadge.Count(g.channels.size),
+                        selected = results == null && g == selected,
                         onFocus = { selectedName = g.name },
                         onClick = {
                             selectedName = g.name
                             query = "" // choosing a category leaves search
                         },
+                        pinned = category != null && category in prefs.pinned,
+                        onPin = category?.let { { togglePin(it) } },
+                        focusRequester = categoryRequester(g.name),
                     )
                 }
             }
@@ -195,7 +239,19 @@ fun LiveScreen(
 
         // Channels
         val listState = rememberLazyListState()
-        LaunchedEffect(selected?.name, q) { listState.scrollToItem(0) }
+        // The page opens on the channel watched last when it's in the list shown, else the first.
+        val startIndex = remember { channels.indexOfFirst { it.id == lastChannel?.id }.coerceAtLeast(0) }
+        var opened by remember { mutableStateOf(false) }
+        LaunchedEffect(selected?.name, q) {
+            if (opened) listState.scrollToItem(0)
+            opened = true
+        }
+        LaunchedEffect(Unit) {
+            listState.scrollToItem((startIndex - 3).coerceAtLeast(0))
+            repeat(2) { withFrameNanos { } }
+            if (channels.isNotEmpty()) runCatching { startFocus.requestFocus() }
+            else selected?.let { g -> runCatching { categoryRequester(g.name).requestFocus() } }
+        }
         Column(Modifier.weight(1f).fillMaxHeight().padding(top = 22.dp)) {
             Text(
                 heading,
@@ -203,10 +259,23 @@ fun LiveScreen(
                 color = Telly.Muted,
                 modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
             )
-            LazyColumn(state = listState, modifier = Modifier.onFocusChanged { listFocused = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .onFocusChanged { listFocused = it.hasFocus }
+                    // ◀ returns to the category shown, not whichever one is level with the channel.
+                    .focusProperties {
+                        exit = { direction ->
+                            val name = selected?.name
+                            val onScreen = name != null && categoryList.layoutInfo.visibleItemsInfo.any { it.key == name }
+                            if (direction == FocusDirection.Left && onScreen && results == null) categoryRequester(name!!) else FocusRequester.Default
+                        }
+                    }
+                    .focusGroup(),
+                verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                 itemsIndexed(channels, key = { _, c -> c.id }) { index, channel ->
                     ChannelRow(
-                        modifier = Modifier,
+                        modifier = if (index == startIndex) Modifier.focusRequester(startFocus) else Modifier,
                         number = index + 1,
                         channel = channel,
                         provider = provider,
@@ -226,43 +295,8 @@ fun LiveScreen(
         // Preview of the focused channel
         Preview(shown, listFocused, previewPlayer, provider, shown?.let { channels.indexOf(it) + 1 } ?: 0, Modifier.width(290.dp).fillMaxHeight().padding(top = 30.dp, end = 34.dp, bottom = 24.dp))
     }
-    LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
 }
 
-@Composable
-private fun CategoryItem(modifier: Modifier, name: String, count: Int, selected: Boolean, onFocus: () -> Unit, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocus()
-            }
-            .border(2.dp, if (focused) Telly.Accent else Color.Transparent, Telly.RowShape)
-            .clip(Telly.RowShape)
-            .background(
-                when {
-                    focused -> Telly.AccentSoft
-                    selected -> Color.White.copy(alpha = 0.06f)
-                    else -> Color.Transparent
-                },
-            )
-            .mediaClick(onClick, null)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            name,
-            fontSize = 14.sp,
-            color = if (focused || selected) Color.White else Telly.Muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text("$count", fontSize = 12.sp, color = Telly.Faint)
-    }
-}
 
 @Composable
 private fun ChannelRow(

@@ -14,6 +14,7 @@ import io.github.tellyteam.telly.data.net.NetworkPolicy
 import io.github.tellyteam.telly.data.store.AspectStore
 import io.github.tellyteam.telly.data.store.CatalogCache
 import io.github.tellyteam.telly.data.store.CategoryStore
+import io.github.tellyteam.telly.data.store.CategorySeenStore
 import io.github.tellyteam.telly.data.store.SubtitlePreference
 import io.github.tellyteam.telly.data.store.FavouritesStore
 import io.github.tellyteam.telly.data.store.LastWatchedStore
@@ -62,6 +63,7 @@ class AppContainer(context: Context) {
     val updates = UpdateRepository(context, http)
     val newEpisodeChecks = NewEpisodeChecks(context)
     val categories = CategoryStore(context, providerStore.activeId)
+    val categorySeen = CategorySeenStore(context, providerStore.activeId)
     val subtitles = SubtitlePreference(context)
     val syncSettings = SyncSettings(context)
     val syncClient = SyncClient(http)
@@ -74,6 +76,7 @@ class AppContainer(context: Context) {
         lastWatched.use(id)
         watched.use(id)
         categories.use(id)
+        categorySeen.use(id)
     }
 
     /** The provider in use, as saved. */
