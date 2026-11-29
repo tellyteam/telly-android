@@ -125,7 +125,8 @@ class UpdateRepository(private val context: Context, private val http: OkHttpCli
     }
 
     private companion object {
-        const val LATEST_URL = "https://api.github.com/repos/tellyteam/telly-android/releases/latest"
+        // The public releases repo, not the source repo: the source can be private and updates still work.
+        const val LATEST_URL = "https://api.github.com/repos/tellyteam/telly-android-releases/releases/latest"
         const val KEY_LAST_CHECK = "lastCheck"
         const val KEY_ANNOUNCED = "announced"
     }

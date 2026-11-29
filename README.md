@@ -27,7 +27,7 @@ telly is also on [iPad and Mac](https://github.com/tellyteam/telly-apple) and
 3. Open Downloader and enter the code **`3327748`** (or `aftv.news/3327748`), or this address:
 
    ```
-   https://github.com/tellyteam/telly-android/releases/latest/download/telly.apk
+   https://github.com/tellyteam/telly-android-releases/releases/latest/download/telly.apk
    ```
 
 4. Choose **Install**, then **Open**. Add your provider and you're watching.

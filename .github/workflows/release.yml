@@ -1,6 +1,14 @@
-# Push a tag like v1.2.3 to build, test, sign and publish telly.apk as a GitHub Release.
-# The "latest" download link (https://github.com/tellyteam/telly-android/releases/latest/download/telly.apk)
-# then always serves the newest version, which is what the Downloader code points at.
+# Push a tag like v1.2.3 to build, test, sign and publish telly.apk as a GitHub Release, both here and
+# in the public tellyteam/telly-android-releases repo. Installed copies check that public repo for
+# updates, and its "latest" download link
+# (https://github.com/tellyteam/telly-android-releases/releases/latest/download/telly.apk) always
+# serves the newest version, which is what the Downloader code points at. That lets this repo be
+# private. The release here is kept so copies from before the move (which check this repo) still
+# find the update while it's public.
+#
+# Publishing to the releases repo uses the "telly releases" GitHub App, so releases there are
+# credited to the app rather than to a person: the TELLY_RELEASE_CLIENT_ID variable and the
+# TELLY_RELEASE_APP_KEY secret.
 #
 # Actions are pinned to exact commits: this job holds the signing key, and a moved tag must not be
 # able to run new code next to it.
@@ -63,6 +71,26 @@ jobs:
 
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3
         with:
+          files: telly.apk
+          body_path: ${{ runner.temp }}/notes.md
+          generate_release_notes: false
+
+      - name: Token for the public releases repo
+        id: releases-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TELLY_RELEASE_CLIENT_ID }}
+          private-key: ${{ secrets.TELLY_RELEASE_APP_KEY }}
+          repositories: telly-android-releases
+          permission-contents: write
+
+      - name: Publish to the public releases repo
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3
+        with:
+          repository: tellyteam/telly-android-releases
+          token: ${{ steps.releases-token.outputs.token }}
+          tag_name: ${{ github.ref_name }}
+          target_commitish: main
           files: telly.apk
           body_path: ${{ runner.temp }}/notes.md
           generate_release_notes: false
