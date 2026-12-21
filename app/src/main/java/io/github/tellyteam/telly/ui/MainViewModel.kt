@@ -279,6 +279,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _activeId.value = id
         }
         container.networkPolicy.allowCleartext = provider.allowCleartext
+        // A saved provider is the one in use from here; a new or changed one only once it works (remember).
+        if (!save) followProvider(provider)
         resetCatalogues()
         val gen = generation
         loadJob?.cancel()
@@ -452,6 +454,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         saveProviders(if (old != null) list.map { if (it.id == saved.id) saved else it } else list + saved)
         container.providerStore.activeId = saved.id
         _activeId.value = saved.id
+        followProvider(saved.provider)
+    }
+
+    /**
+     * Points Continue watching's saved stream addresses at [provider]'s server and login. They keep
+     * the ones they were saved with, so after a change of server they'd fail to play. Saved
+     * addresses already broken that way are mended the next time the provider comes into use.
+     */
+    private fun followProvider(provider: Provider) {
+        if (provider !is Provider.Xtream) return
+        val server = runCatching { XtreamParser.serverUrl(provider.server) }.getOrNull() ?: return
+        container.lastWatched.rebase { XtreamParser.rebaseStreamUrl(it, server, provider.username, provider.password) }
     }
 
     private fun saveProviders(list: List<SavedProvider>) {

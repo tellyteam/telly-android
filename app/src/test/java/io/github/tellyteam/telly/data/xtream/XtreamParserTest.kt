@@ -159,4 +159,38 @@ class XtreamParserTest {
     fun `an object instead of a list is a clear error`() {
         XtreamParser.films(server, "me", "secret", emptyMap(), stream("""{"user_info":{"auth":0}}"""))
     }
+
+    @Test
+    fun `a saved stream address moves to the new server and login`() {
+        val moved = XtreamParser.serverUrl("http://new.example:2095")
+        assertEquals(
+            "http://new.example:2095/series/me2/pass2/201.mkv",
+            XtreamParser.rebaseStreamUrl("https://tv.example:8080/series/me/secret/201.mkv", moved, "me2", "pass2"),
+        )
+        assertEquals(
+            "http://new.example:2095/live/me/secret/101.m3u8",
+            XtreamParser.rebaseStreamUrl("https://tv.example:8080/live/me/secret/101.m3u8", moved, "me", "secret"),
+        )
+        // Moved from a server under a path, or onto one.
+        assertEquals(
+            "https://new.example/iptv/movie/me/secret/55.mkv",
+            XtreamParser.rebaseStreamUrl("http://old.example/panel/movie/me/secret/55.mkv", XtreamParser.serverUrl("https://new.example/iptv"), "me", "secret"),
+        )
+    }
+
+    @Test
+    fun `a moved address is exactly what the lists give`() {
+        val fresh = XtreamParser.streamUrl(server, "series", "me", "p@ss/word", "201", "mkv")
+        val old = XtreamParser.streamUrl(XtreamParser.serverUrl("old.example"), "series", "me", "p@ss/word", "201", "mkv")
+        assertEquals(fresh, XtreamParser.rebaseStreamUrl(old, server, "me", "p@ss/word"))
+        assertEquals(fresh, XtreamParser.StreamUrls(server, "series", "me", "p@ss/word").of("201", "mkv"))
+    }
+
+    @Test
+    fun `addresses that aren't Xtream streams are left alone`() {
+        val m3u = "http://cdn.example/hls/channel/index.m3u8"
+        assertEquals(m3u, XtreamParser.rebaseStreamUrl(m3u, server, "me", "secret"))
+        assertEquals("not a url", XtreamParser.rebaseStreamUrl("not a url", server, "me", "secret"))
+        assertEquals("http://old.example/a.ts", XtreamParser.rebaseStreamUrl("http://old.example/a.ts", server, "me", "secret"))
+    }
 }

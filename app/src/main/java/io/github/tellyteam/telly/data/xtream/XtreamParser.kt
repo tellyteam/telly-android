@@ -19,6 +19,7 @@ import io.github.tellyteam.telly.data.Series
 import io.github.tellyteam.telly.data.UNCATEGORISED
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.io.InputStream
 
@@ -123,6 +124,29 @@ object XtreamParser {
             .addPathSegment("$id.$extension")
             .build()
             .toString()
+
+    /**
+     * A saved stream address moved to [server] and this login: `…/{kind}/{user}/{pass}/{file}`
+     * becomes what [streamUrl] gives now. Saved addresses keep whatever server and login they were
+     * made with, so after either changes they'd point at a server that's gone. Anything that isn't
+     * an Xtream stream address comes back unchanged.
+     */
+    fun rebaseStreamUrl(saved: String, server: HttpUrl, username: String, password: String): String {
+        val segments = saved.toHttpUrlOrNull()?.pathSegments ?: return saved
+        if (segments.size < 4) return saved
+        val kind = segments[segments.size - 4]
+        if (kind !in STREAM_KINDS) return saved
+        val file = segments.last().takeIf { it.isNotEmpty() } ?: return saved
+        return server.newBuilder()
+            .addPathSegment(kind)
+            .addPathSegment(username)
+            .addPathSegment(password)
+            .addPathSegment(file)
+            .build()
+            .toString()
+    }
+
+    private val STREAM_KINDS = setOf("live", "movie", "series")
 
     /**
      * Stream addresses for one kind, quickly: everything before the file name is worked out once

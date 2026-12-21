@@ -101,6 +101,16 @@ class LastWatchedStore(private val context: Context, scope: String? = null) {
         store(LastWatched(heading, live, index, items, id, now, newEpisodes), toFront)
     }
 
+    /**
+     * Rewrites every saved stream address with [move] (the provider's server or login changed, so
+     * the saved ones point at the old). Saved only when something actually changed.
+     */
+    fun rebase(move: (String) -> String) {
+        val current = _history.value
+        val moved = current.map { entry -> entry.copy(items = entry.items.map { it.copy(streamUrl = move(it.streamUrl)) }) }
+        if (moved != current) persist(moved)
+    }
+
     /** Slot (as sync names it) → when it was taken out of Continue watching, so other devices follow. */
     var removed: Map<String, Long> = loadRemoved()
         private set
