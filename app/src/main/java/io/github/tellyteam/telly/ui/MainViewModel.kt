@@ -732,6 +732,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return error
         }
         container.syncSettings.clearPending()
+        // Linked by a phone during setup, Sync may still be hidden: show it in Settings.
+        _syncUnlocked.value = true
         refreshPlus()
         return null
     }

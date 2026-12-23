@@ -60,7 +60,7 @@ fun SetupScreen(
      * when changing a saved provider.
      */
     collectJoin: (suspend (SyncJoin) -> SyncJoin.Message?)? = null,
-    /** Links with a link code a phone sent, where joining is offered (null elsewhere). Returns an error, or null. */
+    /** Links with a link code a phone sent (null once linked). Returns an error, or null. */
     onLink: (suspend (String) -> String?)? = null,
     /** Sent from a phone to the first run's join screen, for this screen to take once. */
     received: SyncJoin.Message? = null,
@@ -80,7 +80,7 @@ fun SetupScreen(
     LaunchedEffect(confirmCleartext) { if (confirmCleartext) { delay(6_000); confirmCleartext = false } }
     var showPassword by rememberSaveable { mutableStateOf(false) }
 
-    // Details from a phone: link with a code sent with them (where joining is offered), then fill
+    // Details from a phone: link with a code sent with them (unless linked already), then fill
     // in the summary to check. Nothing is saved, and the provider isn't contacted, until Connect.
     val scope = rememberCoroutineScope()
     var notice by remember { mutableStateOf<String?>(null) }

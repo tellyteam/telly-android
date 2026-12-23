@@ -118,8 +118,8 @@ class MainActivity : ComponentActivity() {
                                         onStopSync = if (sync.config != null) vm::stopSync else null,
                                         onBack = if (firstRun) ({ step = "welcome" }) else null,
                                         collectJoin = vm::collectJoin,
-                                        // Joining is offered where it is today: Sync shown, and not linked yet.
-                                        onLink = if (syncUnlocked && sync.config == null) ({ vm.startSync(it) }) else null,
+                                        // A code a phone sends links even while Sync is hidden: the phone says it has.
+                                        onLink = if (sync.config == null) ({ vm.startSync(it) }) else null,
                                         received = received,
                                         onReceivedTaken = vm::takeReceived,
                                     )
@@ -141,7 +141,6 @@ class MainActivity : ComponentActivity() {
                             val open = form
                             if (open != null) {
                                 val sync by vm.sync.collectAsStateWithLifecycle()
-                                val syncUnlocked by vm.syncUnlocked.collectAsStateWithLifecycle()
                                 val received by vm.received.collectAsStateWithLifecycle()
                                 SetupScreen(
                                     existing = open.editing?.provider,
@@ -149,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                     onForget = open.editing?.let { e -> { vm.removeProvider(e.id) } },
                                     onCancel = vm::closeForm,
                                     collectJoin = vm::collectJoin,
-                                    onLink = if (syncUnlocked && sync.config == null) ({ vm.startSync(it) }) else null,
+                                    onLink = if (sync.config == null) ({ vm.startSync(it) }) else null,
                                     // A provider sent to Settings → Sync's Scan to link, to check here.
                                     received = if (open.editing == null) received else null,
                                     onReceivedTaken = vm::takeReceived,
