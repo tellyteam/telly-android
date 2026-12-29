@@ -1,9 +1,12 @@
 package io.github.tellyteam.telly
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.os.Build
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.memory.MemoryCache
 import io.github.tellyteam.telly.data.Channel
 import io.github.tellyteam.telly.data.ChannelRepository
 import io.github.tellyteam.telly.data.NewEpisodeChecks
@@ -40,7 +43,17 @@ class TellyApp : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient(container.http)
         .crossfade(true)
+        .memoryCache { MemoryCache.Builder(this).maxSizeBytes(artworkCacheBytes()).build() }
         .build()
+
+    /**
+     * Set here because Coil's own size doubles with largeHeap. Before Android 8 (Fire TV Sticks on
+     * Fire OS 6) pictures count towards the app's memory limit, so they get a small fixed share.
+     */
+    private fun artworkCacheBytes(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return 20 * 1024 * 1024
+        return getSystemService(ActivityManager::class.java).memoryClass * 1024 * 1024 / 5
+    }
 }
 
 /** Hand-wired dependencies; small enough not to need a DI framework. */

@@ -13,7 +13,8 @@ import io.github.tellyteam.telly.data.PlaybackRules
 
 /**
  * Recently watched things, newest first, each with its whole playlist (a live group or a season)
- * so "pick up where you left off" and the Continue watching row reopen them exactly. One entry per
+ * so "pick up where you left off" and the Continue watching row reopen them exactly (of a long live
+ * list, only the channels around the one watched: see [LastWatched.trimmed]). One entry per
  * series, per film and for live TV. Encrypted, because Xtream stream URLs embed the login.
  */
 class LastWatchedStore(private val context: Context, scope: String? = null) {
@@ -75,6 +76,19 @@ class LastWatchedStore(private val context: Context, scope: String? = null) {
             val i = index.coerceIn(items.indices)
             if (live) return i
             return PlaybackRules.continueIndex(i, items.size) { progress.get(items[it].streamUrl)?.finished == true }
+        }
+
+        /**
+         * A live list cut to the [MAX_LIVE] channels around this one, still enough to change channel
+         * from. "All channels" can be tens of thousands: saved whole with every change to the
+         * history, that froze telly and used up a TV stick's memory.
+         */
+        fun trimmed(): LastWatched {
+            if (!live || items.size <= MAX_LIVE) return this
+            val at = index.coerceIn(items.indices)
+            val from = (at - MAX_LIVE / 2).coerceIn(0, items.size - MAX_LIVE)
+            // Copied: a subList would keep the whole list in memory.
+            return copy(items = items.subList(from, from + MAX_LIVE).toList(), index = at - from)
         }
 
         fun channels(): List<Channel> = items.map { Channel(it.id, it.name, it.group, it.logoUrl, it.streamUrl) }
@@ -160,7 +174,8 @@ class LastWatchedStore(private val context: Context, scope: String? = null) {
         persist(updated.take(MAX_ENTRIES))
     }
 
-    private fun persist(updated: List<LastWatched>) {
+    private fun persist(entries: List<LastWatched>) {
+        val updated = entries.map { it.trimmed() }
         _history.value = updated
         prefs.edit().putString(KEY, cipher.encrypt(json.encodeToString(listSerializer, updated))).apply()
     }
@@ -173,7 +188,11 @@ class LastWatchedStore(private val context: Context, scope: String? = null) {
     private fun load(): List<LastWatched> {
         prefs.getString(KEY, null)?.let { stored ->
             runCatching { json.decodeFromString(listSerializer, cipher.decrypt(stored)) }.getOrNull()?.let { list ->
-                return list.filter { it.items.isNotEmpty() }
+                val kept = list.filter { it.items.isNotEmpty() }
+                val trimmed = kept.map { it.trimmed() }
+                // Saved whole by an earlier version: saved again at its new size, once.
+                if (trimmed != kept) prefs.edit().putString(KEY, cipher.encrypt(json.encodeToString(listSerializer, trimmed))).apply()
+                return trimmed
             }
         }
         // Earlier versions kept a single entry.
@@ -190,6 +209,7 @@ class LastWatchedStore(private val context: Context, scope: String? = null) {
         private const val CLEARED = "cleared"
         private val removedSerializer = MapSerializer(String.serializer(), Long.serializer())
         private const val MAX_ENTRIES = 20
+        internal const val MAX_LIVE = 200
         private val json = Json { ignoreUnknownKeys = true }
         private val listSerializer = ListSerializer(LastWatched.serializer())
     }

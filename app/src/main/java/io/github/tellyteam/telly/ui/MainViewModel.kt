@@ -589,6 +589,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     checkNextSeries.clear()
                 }
             } finally {
+                // Nothing is waiting for these now: kept, every series page opened would stay in memory.
+                fetchedByPage.clear()
                 episodeCheck.unlock()
             }
         }

@@ -23,7 +23,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -31,6 +30,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import io.github.tellyteam.telly.container
 import io.github.tellyteam.telly.data.Channel
+import io.github.tellyteam.telly.ui.player.BufferLimits
 import io.github.tellyteam.telly.ui.player.PlayerActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -61,13 +61,10 @@ private fun previewPlayer(context: Context): ExoPlayer {
     val trackSelector = DefaultTrackSelector(context).apply {
         setParameters(buildUponParameters().setMaxVideoSizeSd())
     }
-    val loadControl = DefaultLoadControl.Builder()
-        .setBufferDurationsMs(2_000, 8_000, 1_000, 1_000)
-        .build()
     return ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(context.container.http)))
         .setTrackSelector(trackSelector)
-        .setLoadControl(loadControl)
+        .setLoadControl(BufferLimits.preview())
         .build()
         .apply { volume = 0f }
 }

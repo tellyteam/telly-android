@@ -185,6 +185,7 @@ class PlayerActivity : ComponentActivity() {
         if (!::items.isInitialized || items.isEmpty()) return
         val p = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(container.http)))
+            .setLoadControl(BufferLimits.player())
             .build()
         p.trackSelectionParameters = SubtitlePreference.parameters(p.trackSelectionParameters, container.subtitles.language)
         p.addListener(listener)
