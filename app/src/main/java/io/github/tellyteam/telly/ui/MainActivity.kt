@@ -268,7 +268,16 @@ class MainActivity : ComponentActivity() {
             AppShell(
                 destinations = destinations,
                 selected = selected,
-                onSelect = { d -> if (d == Destination.REFRESH) vm.refreshEverything() else selected = d },
+                onSelect = { d ->
+                    if (d == Destination.REFRESH) {
+                        vm.refreshEverything()
+                    } else {
+                        // By touch the menu is in reach while a film's or series' page is open: leave it.
+                        vm.closeFilm()
+                        vm.closeSeries()
+                        selected = d
+                    }
+                },
                 refreshing = updating > 0,
                 updateAvailable = update is UpdateState.Available || update is UpdateState.NeedsPermission,
                 overlay = overlay,
