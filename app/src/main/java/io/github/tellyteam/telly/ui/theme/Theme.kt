@@ -24,6 +24,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import io.github.tellyteam.telly.R
@@ -150,19 +155,38 @@ const val FOCUS_MS = 200
  * never change size, so a row keeps exactly the same height and shape as focus moves along it;
  * scaling the focused card made rows appear to swell and settle on every move. All effects follow
  * one animated value, with the same timing as row scrolling.
+ *
+ * Kept cheap for TV sticks: the value is read only while drawing, so a move doesn't rebuild the
+ * cards on every frame, and dimming is a veil of the page's colour rather than transparency, which
+ * would draw every resting card to a layer of its own first.
  */
-fun Modifier.focusCard(shape: Shape = Telly.CardShape): Modifier = composed {
+fun Modifier.focusCard(): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
-    val t by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = FastOutSlowInEasing), label = "cardFocus")
+    val amount = animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS, easing = FastOutSlowInEasing), label = "cardFocus")
     this
         .onFocusChanged { focused = it.isFocused }
         .graphicsLayer {
-            alpha = 0.82f + 0.18f * t
-            shadowElevation = 14.dp.toPx() * t
-            this.shape = shape
+            shadowElevation = 14.dp.toPx() * amount.value
+            shape = Telly.CardShape
             clip = false
             ambientShadowColor = Telly.Accent
             spotShadowColor = Telly.Accent
         }
-        .border(2.dp, Telly.Accent.copy(alpha = t), shape)
+        .drawWithContent {
+            drawContent()
+            val t = amount.value
+            val radius = Telly.CardShape.topStart.toPx(size, this)
+            if (t < 1f) drawRoundRect(Telly.BackgroundLow, alpha = 0.18f * (1f - t), cornerRadius = CornerRadius(radius))
+            if (t > 0f) {
+                val ring = 2.dp.toPx()
+                drawRoundRect(
+                    Telly.Accent,
+                    topLeft = Offset(ring / 2, ring / 2),
+                    size = Size(size.width - ring, size.height - ring),
+                    cornerRadius = CornerRadius(radius - ring / 2),
+                    alpha = t,
+                    style = Stroke(ring),
+                )
+            }
+        }
 }
