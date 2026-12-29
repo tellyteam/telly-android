@@ -84,8 +84,8 @@ fun PhoneShell(
                     painterResource(R.drawable.ic_nav_refresh),
                     contentDescription = if (refreshing) "Refreshing" else "Refresh",
                     tint = if (refreshing) Telly.Accent else Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp).size(40.dp).clip(Telly.ControlShape)
-                        .background(Telly.BackgroundLow.copy(alpha = 0.7f)).clickable { onSelect(Destination.REFRESH) }.padding(10.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp).size(48.dp).clip(Telly.ControlShape)
+                        .background(Telly.BackgroundLow.copy(alpha = 0.7f)).clickable { onSelect(Destination.REFRESH) }.padding(14.dp),
                 )
             }
             if (overlay != null) Box(Modifier.fillMaxSize()) { overlay() }
@@ -121,7 +121,7 @@ private fun Switcher(pages: List<Destination>, selected: Destination, onSelect: 
                     .clip(Telly.ControlShape)
                     .background(if (on) Telly.SurfaceHigh else Color.Transparent)
                     .clickable { onSelect(d) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 14.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
@@ -138,7 +138,7 @@ private fun TabBar(selected: Destination, updateAvailable: Boolean, browseLabel:
         Tab.entries.forEach { tab ->
             val on = tab == current
             Column(
-                Modifier.weight(1f).clip(Telly.ControlShape).clickable { onTab(tab) }.padding(vertical = 4.dp),
+                Modifier.weight(1f).clip(Telly.ControlShape).clickable { onTab(tab) }.padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box {

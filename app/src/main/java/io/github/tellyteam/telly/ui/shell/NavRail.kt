@@ -1,5 +1,7 @@
 package io.github.tellyteam.telly.ui.shell
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -75,17 +77,20 @@ fun NavRail(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val width by animateDpAsState(if (expanded) 210.dp else Telly.RailWidth, tween(160), label = "railWidth")
-    val scrim = if (expanded) {
-        Brush.horizontalGradient(0f to Telly.BackgroundLow.copy(alpha = 0.97f), 0.75f to Telly.BackgroundLow.copy(alpha = 0.9f), 1f to Color.Transparent)
-    } else {
-        Brush.horizontalGradient(0f to Telly.BackgroundLow.copy(alpha = 0.9f), 1f to Color.Transparent)
-    }
 
     Column(
         modifier
             .width(width)
             .fillMaxHeight()
-            .background(scrim)
+            .drawBehind {
+                if (expanded) {
+                    // Solid behind the names, so the page never shows through them, then fading out past the menu.
+                    val w = size.width * 1.4f
+                    drawRect(Brush.horizontalGradient(0f to Telly.BackgroundLow, 0.72f to Telly.BackgroundLow, 1f to Color.Transparent, endX = w), size = Size(w, size.height))
+                } else {
+                    drawRect(Brush.horizontalGradient(0f to Telly.BackgroundLow.copy(alpha = 0.9f), 1f to Color.Transparent))
+                }
+            }
             .onFocusChanged {
                 expanded = it.hasFocus
                 onFocusChanged(it.hasFocus)
