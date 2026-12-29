@@ -1,5 +1,9 @@
 package io.github.tellyteam.telly.ui.components
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import io.github.tellyteam.telly.ui.theme.FOCUS_MS
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
@@ -238,9 +242,9 @@ fun LandscapeCard(
             if (badge != null) {
                 Text(
                     badge,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     color = Telly.Text,
-                    modifier = Modifier.padding(8.dp).background(Color(0xB30A0E14), Telly.SmallShape).padding(horizontal = 6.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(8.dp).background(Color(0xB30A0E14), Telly.SmallShape).padding(horizontal = 6.dp, vertical = 3.dp),
                 )
             }
             Text(
@@ -303,16 +307,17 @@ private fun CardProgress(fraction: Float, modifier: Modifier) {
     )
 }
 
-/** "✓ Watched", on a poster or beside a page's title. */
+/** A tick and "Watched", on a poster or beside a page's title. */
 @Composable
 fun WatchedBadge(modifier: Modifier = Modifier) {
-    Text(
-        "✓ Watched",
-        fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = Color.White,
-        modifier = modifier.background(Color(0xB30A0E14), Telly.SmallShape).padding(horizontal = 6.dp, vertical = 1.dp),
-    )
+    Row(
+        modifier.background(Color(0xB30A0E14), Telly.SmallShape).padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+        Text("Watched", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+    }
 }
 
 /** "NEW", on a poster added since the user last looked. */
@@ -320,21 +325,20 @@ fun WatchedBadge(modifier: Modifier = Modifier) {
 fun NewBadge(modifier: Modifier = Modifier) {
     Text(
         "NEW",
-        fontSize = 9.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 0.8.sp,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
         color = Telly.AccentInk,
-        modifier = modifier.background(Telly.Accent, Telly.SmallShape).padding(horizontal = 6.dp, vertical = 1.dp),
+        modifier = modifier.background(Telly.Accent, Telly.SmallShape).padding(horizontal = 6.dp, vertical = 3.dp),
     )
 }
 
 @Composable
 private fun Star(modifier: Modifier) {
-    Text(
-        "★",
-        color = Telly.Accent,
-        fontSize = 13.sp,
-        modifier = modifier.padding(6.dp).background(Color(0xB30A0E14), Telly.SmallShape).padding(horizontal = 5.dp),
+    Icon(
+        painterResource(R.drawable.ic_star),
+        contentDescription = "In My List",
+        tint = Telly.Accent,
+        modifier = modifier.padding(6.dp).background(Color(0xB30A0E14), Telly.SmallShape).padding(4.dp).size(13.dp),
     )
 }
 
@@ -346,20 +350,30 @@ fun EmptyHint(text: String) {
     }
 }
 
+/** On a phone: how tall a page's picture is, and where the words under it start. */
+val PhoneBackdropHeight = 270.dp
+val PhoneWordsTop = 196.dp
+
 /**
  * Artwork that melts into the page on its left and bottom. True alpha fades (not colour
  * overlays), so it blends with the gradient background without an edge. One offscreen layer.
+ * Words beside it start where it's almost gone; with [wordsBelow] (a phone) it fades downwards only,
+ * and they start at [PhoneWordsTop], so bright artwork never sits behind them.
  */
 @Composable
-fun FadedBackdrop(url: String?, modifier: Modifier) {
+fun FadedBackdrop(url: String?, modifier: Modifier, wordsBelow: Boolean = false) {
     if (url == null) return
     Box(
         modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.2f to Color.Black.copy(alpha = 0.25f), 0.62f to Color.Black), blendMode = BlendMode.DstIn)
-                drawRect(Brush.verticalGradient(0.4f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                if (wordsBelow) {
+                    drawRect(Brush.verticalGradient(0.35f to Color.Black, 0.74f to Color.Black.copy(alpha = 0.12f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                } else {
+                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.35f to Color.Black.copy(alpha = 0.1f), 0.8f to Color.Black), blendMode = BlendMode.DstIn)
+                    drawRect(Brush.verticalGradient(0.4f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }
             },
     ) {
         AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

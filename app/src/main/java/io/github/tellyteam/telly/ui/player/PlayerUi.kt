@@ -1,5 +1,11 @@
 package io.github.tellyteam.telly.ui.player
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -224,12 +230,12 @@ private fun Overlay(state: PlayerUiState, provider: Provider?, actions: PlayerAc
                 .padding(start = 40.dp, top = 28.dp, end = 40.dp, bottom = 50.dp),
         ) {
             if (state.touch) {
-                Text(
-                    "✕",
-                    fontSize = 22.sp,
-                    color = Color.White,
-                    modifier = Modifier.padding(bottom = 10.dp).clip(Telly.ControlShape).clickable(onClick = actions.close)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                Icon(
+                    painterResource(R.drawable.ic_close),
+                    contentDescription = "Close",
+                    tint = Color.White,
+                    // Its cross lines up with the title, inside a full-size target.
+                    modifier = Modifier.offset(x = (-12).dp).size(48.dp).clip(Telly.ControlShape).clickable(onClick = actions.close).padding(12.dp),
                 )
             }
             Text(
@@ -299,8 +305,8 @@ private fun Overlay(state: PlayerUiState, provider: Provider?, actions: PlayerAc
             }
 
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ControlButton(if (state.playing) "❚❚  Pause" else "▶  Play", Modifier.focusRequester(playFocus), actions.playPause)
-                if (state.nextTitle != null) ControlButton("⏭  Next episode", Modifier, actions.next)
+                ControlButton(if (state.playing) "Pause" else "Play", Modifier.focusRequester(playFocus), if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, actions.playPause)
+                if (state.nextTitle != null) ControlButton("Next episode", Modifier, R.drawable.ic_next, actions.next)
                 ControlButton("Audio & subtitles", Modifier) { actions.openPanel(Panel.TRACKS) }
                 ControlButton("Aspect · ${state.aspect.label.substringBefore(" (")}", Modifier) { actions.openPanel(Panel.ASPECT) }
             }
@@ -372,7 +378,7 @@ private fun SidePanel(state: PlayerUiState, actions: PlayerActions) {
                         color = if (state.adjustingCustom) Telly.Accent else Telly.Muted,
                     )
                     Text(
-                        if (state.adjustingCustom) "◀ ▶ width   ▲ ▼ height   OK when done" else "Select Custom again to adjust",
+                        if (state.adjustingCustom) "Left and right change the width, up and down the height. OK when done." else "Select Custom again to adjust",
                         fontSize = 12.sp,
                         color = Telly.Faint,
                     )
@@ -406,7 +412,7 @@ private fun Option(label: String, selected: Boolean, modifier: Modifier, onClick
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, fontSize = 14.sp, color = if (focused) Color.White else Color(0xFFD3DAE3), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (selected) Text("✓", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Telly.Accent)
+        if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = "Chosen", tint = Telly.Accent, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -425,18 +431,19 @@ private fun FailurePanel(failure: Failure, actions: PlayerActions) {
         Text(failure.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
         Text(failure.detail, fontSize = 14.sp, color = Telly.Muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 520.dp))
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ControlButton("Try again", Modifier.focusRequester(tryAgain), actions.retry)
-            if (failure.nextChannel) ControlButton("Next channel", Modifier, actions.nextChannel)
-            ControlButton("Close", Modifier, actions.close)
+            ControlButton("Try again", Modifier.focusRequester(tryAgain), onClick = actions.retry)
+            if (failure.nextChannel) ControlButton("Next channel", Modifier, onClick = actions.nextChannel)
+            ControlButton("Close", Modifier, onClick = actions.close)
         }
     }
     LaunchedEffect(failure) { runCatching { tryAgain.requestFocus() } }
 }
 
 @Composable
-private fun ControlButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun ControlButton(label: String, modifier: Modifier, icon: Int? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Box(
+    val ink = if (focused) Color(0xFF111722) else Color.White
+    Row(
         modifier
             .onFocusChanged { focused = it.isFocused }
             .graphicsLayer {
@@ -447,9 +454,13 @@ private fun ControlButton(label: String, modifier: Modifier, onClick: () -> Unit
             .clip(Telly.ControlShape)
             .background(if (focused) Color(0xFFF2F5F8) else Color.White.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (focused) Color(0xFF111722) else Color.White)
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ink)
     }
 }
 

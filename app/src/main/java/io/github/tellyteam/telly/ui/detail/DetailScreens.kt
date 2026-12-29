@@ -1,5 +1,20 @@
 package io.github.tellyteam.telly.ui.detail
 
+import io.github.tellyteam.telly.ui.components.PhoneWordsTop
+import io.github.tellyteam.telly.ui.components.PhoneBackdropHeight
+import io.github.tellyteam.telly.ui.DeviceKind
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,8 +111,18 @@ fun SeriesDetailScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        FadedBackdrop(details.backdropUrl ?: series.coverUrl, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).height(350.dp))
-        Column(Modifier.fillMaxSize().padding(top = 30.dp)) {
+        val picture = details.backdropUrl ?: series.coverUrl
+        val phone = DeviceKind.isPhone(LocalContext.current)
+        FadedBackdrop(
+            picture,
+            if (phone) Modifier.fillMaxWidth().height(PhoneBackdropHeight) else Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).height(350.dp),
+            wordsBelow = phone,
+        )
+        // On a phone the words go under the picture, and the page scrolls if they don't all fit.
+        Column(
+            if (phone) Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = if (picture != null) PhoneWordsTop else 30.dp, bottom = 24.dp)
+            else Modifier.fillMaxSize().padding(top = 30.dp),
+        ) {
             Header(
                 eyebrow = "Series",
                 title = series.name,
@@ -106,9 +131,9 @@ fun SeriesDetailScreen(
                     entry != null && resumeEpisode != null -> {
                         val label = episodeCode(resumeEpisode.group, resumeEpisode.name)
                         val started = progress.get(resumeEpisode.streamUrl)?.let { !it.finished && it.positionMs > 0 } == true
-                        (if (started) "▶  Resume $label" else "▶  Play $label") to { onResume(entry, target!!) }
+                        (if (started) "Resume $label" else "Play $label") to { onResume(entry, target!!) }
                     }
-                    seasons.isNotEmpty() -> "▶  Play ${episodeCode(seasons[0].name, seasons[0].episodes[0].name)}" to { onPlayEpisode(series, seasons[0], 0) }
+                    seasons.isNotEmpty() -> "Play ${episodeCode(seasons[0].name, seasons[0].episodes[0].name)}" to { onPlayEpisode(series, seasons[0], 0) }
                     else -> null
                 },
                 inMyList = inMyList,
@@ -174,13 +199,23 @@ fun FilmDetailScreen(
     val resumable = saved != null && !saved.finished && saved.positionMs > 0
 
     Box(Modifier.fillMaxSize()) {
-        FadedBackdrop(details.backdropUrl ?: film.logoUrl, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).height(420.dp))
-        Column(Modifier.fillMaxSize().padding(top = 30.dp)) {
+        val picture = details.backdropUrl ?: film.logoUrl
+        val phone = DeviceKind.isPhone(LocalContext.current)
+        FadedBackdrop(
+            picture,
+            if (phone) Modifier.fillMaxWidth().height(PhoneBackdropHeight) else Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).height(420.dp),
+            wordsBelow = phone,
+        )
+        // On a phone the words go under the picture, and the page scrolls if they don't all fit.
+        Column(
+            if (phone) Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = if (picture != null) PhoneWordsTop else 30.dp, bottom = 24.dp)
+            else Modifier.fillMaxSize().padding(top = 30.dp),
+        ) {
             Header(
                 eyebrow = "Film",
                 title = film.name,
                 details = details,
-                primary = (if (resumable) "▶  Resume" else "▶  Play") to { onPlay(film) },
+                primary = (if (resumable) "Resume" else "Play") to { onPlay(film) },
                 inMyList = inMyList,
                 onToggleMyList = onToggleMyList,
                 progress = saved?.takeIf { resumable }?.let { it.fraction to "${(it.durationMs - it.positionMs) / 60_000} min left" },
@@ -203,6 +238,9 @@ fun FilmDetailScreen(
     }
 }
 
+/** Where the rating's star is drawn in the line under a title. */
+private const val RATING_STAR = "\uFFFC"
+
 @Composable
 private fun Header(
     eyebrow: String,
@@ -215,9 +253,9 @@ private fun Header(
     watched: Boolean = false,
 ) {
     val primaryFocus = remember { FocusRequester() }
-    Column(Modifier.padding(start = PageInset).widthIn(max = 500.dp)) {
+    Column(Modifier.padding(start = PageInset, end = 16.dp).widthIn(max = 500.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(eyebrow, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent)
+            Text(eyebrow, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Muted)
             if (watched) WatchedBadge()
         }
         Text(
@@ -230,9 +268,18 @@ private fun Header(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )
-        val meta = listOfNotNull(details.year, details.rating?.let { "★ $it" }, details.runtime, details.genre)
+        val meta = listOfNotNull(details.year, details.rating?.let { "$RATING_STAR $it" }, details.runtime, details.genre)
         if (meta.isNotEmpty()) {
-            Text(meta.joinToString("  ·  "), fontSize = 13.sp, color = Telly.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            val line = buildAnnotatedString {
+                meta.joinToString("  ·  ").split(RATING_STAR).forEachIndexed { i, part ->
+                    if (i > 0) appendInlineContent("star", "rated")
+                    append(part)
+                }
+            }
+            val star = InlineTextContent(Placeholder(13.sp, 13.sp, PlaceholderVerticalAlign.TextCenter)) {
+                Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = Telly.Muted, modifier = Modifier.fillMaxSize())
+            }
+            Text(line, inlineContent = mapOf("star" to star), fontSize = 13.sp, color = Telly.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
         details.plot?.let {
             Text(it, fontSize = 14.sp, lineHeight = 20.sp, color = Color(0xFFC3CBD6), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
@@ -250,8 +297,8 @@ private fun Header(
             }
         }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (primary != null) PillButton(primary.first, primary = true, onClick = primary.second, modifier = Modifier.focusRequester(primaryFocus))
-            PillButton(if (inMyList) "✓  In My List" else "＋  My List", primary = false, onClick = onToggleMyList)
+            if (primary != null) PillButton(primary.first, primary = true, onClick = primary.second, modifier = Modifier.focusRequester(primaryFocus), icon = R.drawable.ic_play)
+            PillButton(if (inMyList) "In My List" else "My List", primary = false, onClick = onToggleMyList, icon = if (inMyList) R.drawable.ic_check else R.drawable.ic_add)
         }
     }
     // Focus the main action once it exists (series wait for their episodes to load).
@@ -269,7 +316,9 @@ fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .clip(Telly.ControlShape)
             .background(if (selected) Telly.AccentSoft else Color.White.copy(alpha = 0.05f))
             .clickable(onClick = onClick)
+            .heightIn(min = if (DeviceKind.isTouch(LocalContext.current)) 48.dp else 38.dp)
             .padding(horizontal = 16.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(label, fontSize = 14.sp, color = if (selected || focused) Color.White else Telly.Muted)
     }
@@ -294,7 +343,7 @@ private fun EpisodeCard(episode: Channel, saved: WatchProgressStore.Progress?, c
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp).clip(Telly.ControlShape).background(Telly.Accent),
                     contentAlignment = Alignment.Center,
-                ) { Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Telly.AccentInk) }
+                ) { Icon(painterResource(R.drawable.ic_check), contentDescription = "Watched", tint = Telly.AccentInk, modifier = Modifier.size(14.dp)) }
             } else if (saved != null) {
                 LinearProgressIndicator(
                     progress = { saved.fraction },

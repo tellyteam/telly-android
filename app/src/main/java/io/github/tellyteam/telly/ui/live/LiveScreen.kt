@@ -1,5 +1,9 @@
 package io.github.tellyteam.telly.ui.live
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import android.widget.Toast
 import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.withFrameNanos
@@ -69,7 +73,9 @@ import io.github.tellyteam.telly.ui.components.mediaClick
 import io.github.tellyteam.telly.ui.theme.Telly
 import io.github.tellyteam.telly.ui.theme.TvTextField
 
+/** The group's key, kept apart from any category a provider calls "Favourites"; [FAVOURITES_LABEL] is what shows. */
 private const val FAVOURITES = "★ Favourites"
+private const val FAVOURITES_LABEL = "Favourites"
 private const val ALL = "All channels"
 
 /**
@@ -151,7 +157,7 @@ fun LiveScreen(
         results != null -> "${channels.size} channels match “$q”"
         selected?.name == FAVOURITES && channels.isEmpty() ->
             if (touch) "No favourites yet: long-press a channel to add it" else "No favourites yet: hold OK or press ☰ Menu on a channel to add it"
-        else -> selected?.let { if (it.name == FAVOURITES) it.name else ChannelNames.category(it.name) }.orEmpty()
+        else -> selected?.let { if (it.name == FAVOURITES) FAVOURITES_LABEL else ChannelNames.category(it.name) }.orEmpty()
     }
 
     // A phone: search, the categories in a row to swipe through, and the channels below. Tapping
@@ -168,13 +174,16 @@ fun LiveScreen(
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(groups, key = { _, g -> g.name }) { _, g ->
                     val on = results == null && g == selected
-                    Text(
-                        "${if (g.name == FAVOURITES) g.name else ChannelNames.category(g.name)}  ${g.channels.size}",
-                        fontSize = 14.sp,
-                        color = if (on) Color.White else Telly.Muted,
-                        modifier = Modifier.clip(Telly.ControlShape).background(if (on) Telly.SurfaceHigh else Telly.Surface)
-                            .clickable { selectedName = g.name; query = "" }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
+                    val ink = if (on) Color.White else Telly.Muted
+                    Row(
+                        Modifier.clip(Telly.ControlShape).background(if (on) Telly.SurfaceHigh else Telly.Surface)
+                            .clickable { selectedName = g.name; query = "" }.heightIn(min = 44.dp).padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (g.name == FAVOURITES) Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
+                        Text("${if (g.name == FAVOURITES) FAVOURITES_LABEL else ChannelNames.category(g.name)}  ${g.channels.size}", fontSize = 14.sp, color = ink)
+                    }
                 }
             }
             Text(heading, fontSize = 13.sp, color = Telly.Muted, modifier = Modifier.padding(start = 20.dp, bottom = 6.dp))
@@ -207,7 +216,8 @@ fun LiveScreen(
                 if (updating) Text("Updating…", fontSize = 11.sp, color = Telly.Muted)
             }
             TvTextField(
-                label = "🎤 Search channels",
+                label = "Search channels",
+                mic = !touch,
                 value = query,
                 placeholder = if (touch) "Tap to type" else "OK to type or speak",
                 modifier = Modifier.padding(top = 12.dp, bottom = 10.dp).fillMaxWidth(),
@@ -221,7 +231,8 @@ fun LiveScreen(
                     if (index == 2 && pinnedCount > 0) CategoryRailHeading("Pinned")
                     if (index == 2 + pinnedCount) CategoryRailHeading("All categories")
                     CategoryRailItem(
-                        name = if (category == null) g.name else ChannelNames.category(g.name),
+                        name = if (g.name == FAVOURITES) FAVOURITES_LABEL else if (category == null) g.name else ChannelNames.category(g.name),
+                        icon = if (g.name == FAVOURITES) R.drawable.ic_star else null,
                         badge = CategoryBadge.Count(g.channels.size),
                         selected = results == null && g == selected,
                         onFocus = { selectedName = g.name },
@@ -346,7 +357,7 @@ private fun ChannelRow(
                 Text("Now: ${it.title}", fontSize = 11.sp, color = Telly.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (favourite) Text("★", fontSize = 14.sp, color = Telly.Accent)
+        if (favourite) Icon(painterResource(R.drawable.ic_star), contentDescription = "In My List", tint = Telly.Accent, modifier = Modifier.size(15.dp))
     }
 }
 
@@ -381,8 +392,7 @@ private fun Preview(channel: Channel?, live: Boolean, player: ExoPlayer, provide
             Text(
                 "Now  ${clock(now.startMs)}–${clock(now.endMs)}",
                 fontSize = 11.sp,
-                letterSpacing = 0.5.sp,
-                color = Telly.Accent,
+                color = Telly.Muted,
                 modifier = Modifier.padding(top = 4.dp),
             )
             Text(now.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)

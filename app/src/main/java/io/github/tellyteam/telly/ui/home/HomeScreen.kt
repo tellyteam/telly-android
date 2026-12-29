@@ -1,5 +1,14 @@
 package io.github.tellyteam.telly.ui.home
 
+import androidx.compose.ui.unit.Dp
+import io.github.tellyteam.telly.ui.components.PhoneWordsTop
+import io.github.tellyteam.telly.ui.components.PhoneBackdropHeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -204,9 +213,10 @@ fun HomeScreen(
                         hero.isFilm -> "Film"
                         else -> "${item.group} · ${item.name}"
                     },
-                    imageUrl = item.logoUrl,
+                    imageUrl = item.logoUrl.takeIf { !hero.live },
+                    logoUrl = item.logoUrl.takeIf { hero.live },
                     progress = saved?.takeIf { !it.finished }?.fraction,
-                    primaryLabel = if (saved != null && !saved.finished && saved.positionMs > 0) "▶  Resume" else "▶  Play",
+                    primaryLabel = if (saved != null && !saved.finished && saved.positionMs > 0) "Resume" else "Play",
                     onPrimary = { actions.resume(hero, target) },
                     secondaryLabel = shelves.seriesByName[hero.heading]?.let { "Episodes" },
                     onSecondary = { shelves.seriesByName[hero.heading]?.let(actions.openSeries) },
@@ -221,7 +231,7 @@ fun HomeScreen(
                     subtitle = featured?.let { "Recently added film" } ?: "Pick something below to get started",
                     imageUrl = featured?.logoUrl,
                     progress = null,
-                    primaryLabel = if (featured != null) "▶  Play" else null,
+                    primaryLabel = if (featured != null) "Play" else null,
                     onPrimary = { featured?.let(actions.playFilm) },
                     secondaryLabel = null,
                     onSecondary = {},
@@ -382,6 +392,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.favouriteRows(
     }
 }
 
+@Composable
+private fun LogoTile(url: String, modifier: Modifier, inset: Dp) {
+    Box(modifier.clip(Telly.CardShape).background(Telly.LogoTile), contentAlignment = Alignment.Center) {
+        AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize().padding(inset))
+    }
+}
+
 /** The big "what to watch" panel: artwork fading softly into the page on the left and bottom. */
 @Composable
 private fun Billboard(
@@ -389,6 +406,8 @@ private fun Billboard(
     title: String,
     subtitle: String,
     imageUrl: String?,
+    /** A channel's logo: shown whole on a pale tile, never stretched into a picture. */
+    logoUrl: String? = null,
     progress: Float?,
     primaryLabel: String?,
     onPrimary: () -> Unit,
@@ -399,10 +418,21 @@ private fun Billboard(
     onTookFocus: () -> Unit,
 ) {
     val primaryFocus = remember { FocusRequester() }
-    Box(Modifier.fillMaxWidth().height(286.dp)) {
-        FadedBackdrop(imageUrl, Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(0.66f))
-        Column(Modifier.padding(start = PageInset, top = 40.dp).widthIn(max = 430.dp)) {
-            Text(eyebrow, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent)
+    // A phone has no room beside the picture, so the words go under it instead.
+    val phone = DeviceKind.isPhone(LocalContext.current)
+    val under = phone && imageUrl != null
+    Box(Modifier.fillMaxWidth().then(if (phone) Modifier.padding(bottom = 24.dp) else Modifier.height(286.dp))) {
+        FadedBackdrop(
+            imageUrl,
+            if (phone) Modifier.fillMaxWidth().height(PhoneBackdropHeight) else Modifier.align(Alignment.TopEnd).fillMaxHeight().fillMaxWidth(0.66f),
+            wordsBelow = phone,
+        )
+        if (logoUrl != null && !phone) LogoTile(logoUrl, Modifier.align(Alignment.CenterEnd).padding(end = 60.dp).size(240.dp, 135.dp), inset = 26.dp)
+        Column(
+            Modifier.padding(start = PageInset, end = if (phone) PageInset else 0.dp, top = if (under) PhoneWordsTop else 40.dp).widthIn(max = 430.dp),
+        ) {
+            if (logoUrl != null && phone) LogoTile(logoUrl, Modifier.padding(bottom = 18.dp).size(150.dp, 84.dp), inset = 14.dp)
+            Text(eyebrow, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Muted)
             Text(
                 title,
                 fontSize = 34.sp,
@@ -425,7 +455,7 @@ private fun Billboard(
             }
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (primaryLabel != null) PillButton(primaryLabel, primary = true, onClick = onPrimary, modifier = Modifier.focusRequester(primaryFocus))
+                if (primaryLabel != null) PillButton(primaryLabel, primary = true, onClick = onPrimary, modifier = Modifier.focusRequester(primaryFocus), icon = R.drawable.ic_play)
                 if (secondaryLabel != null) PillButton(secondaryLabel, primary = false, onClick = onSecondary)
             }
         }
@@ -462,16 +492,19 @@ private fun PlusReminderCard(onSee: () -> Unit, onClose: () -> Unit) {
     }
 }
 
+/** telly's one button. [icon] is drawn before the label; a disabled one is faded and does nothing. */
 @Composable
-fun PillButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PillButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, enabled: Boolean = true) {
     var focused by remember { mutableStateOf(false) }
-    Box(
+    val ink = if (primary) Color(0xFF111722) else Color.White
+    Row(
         modifier
             .onFocusChanged { focused = it.isFocused }
             .graphicsLayer {
                 val s = if (focused) 1.05f else 1f
                 scaleX = s
                 scaleY = s
+                alpha = if (enabled) 1f else 0.4f
             }
             .border(2.dp, if (focused) Telly.Accent else Color.Transparent, Telly.ControlShape)
             .clip(Telly.ControlShape)
@@ -482,9 +515,13 @@ fun PillButton(label: String, primary: Boolean, onClick: () -> Unit, modifier: M
                     else -> Color.White.copy(alpha = 0.08f)
                 },
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 11.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(start = if (icon != null) 18.dp else 22.dp, end = 22.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (primary) Color(0xFF111722) else Color.White)
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ink)
     }
 }

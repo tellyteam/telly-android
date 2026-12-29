@@ -1,5 +1,12 @@
 package io.github.tellyteam.telly.ui.theme
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -47,6 +54,8 @@ fun TvTextField(
     isPassword: Boolean = false,
     modifier: Modifier = Modifier,
     placeholder: String? = null,
+    /** A microphone before the label: the remote can dictate into it. */
+    mic: Boolean = false,
     /** Lets a screen give this field the initial focus. */
     focusRequester: FocusRequester? = null,
     onChange: (String) -> Unit,
@@ -98,7 +107,10 @@ fun TvTextField(
                 .clickable { editing = true }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (mic) Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Telly.Muted, modifier = Modifier.size(13.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = Telly.Muted)
+            }
             Text(
                 shown.ifEmpty { placeholder ?: " " },
                 style = MaterialTheme.typography.bodyLarge,

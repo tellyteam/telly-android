@@ -1,5 +1,9 @@
 package io.github.tellyteam.telly.ui.home
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,7 +94,8 @@ fun SearchScreen(
             // A real text field, so OK opens the Fire TV keyboard and holding the remote's mic
             // dictates into it. The letter grid below is the remote-only alternative.
             TvTextField(
-                label = "🎤 OK, then hold the mic to speak",
+                label = "OK, then hold the mic to speak",
+                mic = true,
                 value = query,
                 placeholder = "Or use the letters below",
                 modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
@@ -107,7 +112,7 @@ fun SearchScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Key("space", Modifier.weight(2f)) { query += " " }
-                    Key("⌫", Modifier.weight(2f)) { query = query.dropLast(1) }
+                    Key("delete", Modifier.weight(2f), icon = R.drawable.ic_backspace) { query = query.dropLast(1) }
                     Key("clear", Modifier.weight(2f)) { query = "" }
                 }
             }
@@ -147,7 +152,7 @@ fun SearchScreen(
 }
 
 @Composable
-private fun Key(label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun Key(label: String, modifier: Modifier, icon: Int? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
@@ -158,7 +163,9 @@ private fun Key(label: String, modifier: Modifier, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = if (label.length > 1) 12.sp else 16.sp, color = if (focused) Telly.AccentInk else Color(0xFFD7DDE5))
+        val ink = if (focused) Telly.AccentInk else Color(0xFFD7DDE5)
+        if (icon != null) Icon(painterResource(icon), contentDescription = label, tint = ink, modifier = Modifier.size(18.dp))
+        else Text(label, fontSize = if (label.length > 1) 12.sp else 16.sp, color = ink)
     }
 }
 

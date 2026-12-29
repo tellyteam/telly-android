@@ -1,5 +1,9 @@
 package io.github.tellyteam.telly.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +57,8 @@ fun CategoryRailItem(
     pinned: Boolean = false,
     onPin: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
+    /** Drawn before the name. */
+    icon: Int? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     Row(
@@ -73,10 +79,12 @@ fun CategoryRailItem(
                 },
             )
             .mediaClick(onClick, onPin)
+            .heightIn(min = 38.dp)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(if (pinned) 15.dp else 0.dp)) { if (pinned) PinMark(Modifier.size(9.dp)) }
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = if (focused || selected) Color.White else Telly.Muted, modifier = Modifier.padding(end = 6.dp).size(14.dp))
         Text(
             name,
             fontSize = 14.sp,
@@ -92,7 +100,7 @@ fun CategoryRailItem(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = Telly.Accent,
-                modifier = Modifier.background(Telly.AccentSoft, CircleShape).padding(horizontal = 7.dp, vertical = 1.dp),
+                modifier = Modifier.background(Telly.AccentSoft, CircleShape).padding(horizontal = 7.dp, vertical = 3.dp),
             )
             CategoryBadge.Appeared -> Box(Modifier.size(7.dp).background(Telly.Accent, CircleShape))
             null -> Unit

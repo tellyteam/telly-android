@@ -1,5 +1,6 @@
 package io.github.tellyteam.telly.ui.settings
 
+import io.github.tellyteam.telly.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -148,8 +149,9 @@ fun SettingsScreen(
                     providers.forEach { saved ->
                         val inUse = saved.id == activeId
                         PillButton(
-                            if (inUse) "✓ ${saved.provider.name}" else saved.provider.name,
+                            saved.provider.name,
                             primary = inUse,
+                            icon = if (inUse) R.drawable.ic_check else null,
                             onClick = { if (!inUse) onSwitchProvider(saved.id) },
                         )
                     }
@@ -297,7 +299,7 @@ fun SettingsScreen(
                         }
                     },
                 )
-                if (updating) Text("Updating…", fontSize = 13.sp, color = Telly.Accent)
+                if (updating) Text("Updating…", fontSize = 13.sp, color = Telly.Muted)
             }
             Text(
                 "Clearing removes saved lists and artwork, then downloads them again. Your My List, watch progress and history are kept.",
@@ -333,7 +335,7 @@ fun SettingsScreen(
                 Text(
                     "Android then asks you to confirm: choose Install, then Open. Everything you've set up is kept.",
                     fontSize = 13.sp,
-                    color = Telly.Accent,
+                    color = Telly.Text,
                     modifier = Modifier.padding(top = 4.dp).widthIn(max = 560.dp),
                 )
             }
@@ -369,7 +371,7 @@ fun SettingsScreen(
                     "Free space on $device: ${StallAdvice.size(free)}" +
                         if (low) ". That's nearly full, which can make streams stutter: remove apps you don't use, or clear other apps' caches in Settings." else "",
                     fontSize = 13.sp,
-                    color = if (low) Telly.Accent else Telly.Muted,
+                    color = if (low) Telly.Warning else Telly.Muted,
                     modifier = Modifier.widthIn(max = 560.dp),
                 )
             }
@@ -403,7 +405,7 @@ private fun VersionLine(onSevenPresses: () -> Unit) {
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent, modifier = Modifier.padding(bottom = 6.dp))
+        Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Telly.Text, modifier = Modifier.padding(bottom = 6.dp))
         content()
     }
 }

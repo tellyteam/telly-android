@@ -1,5 +1,8 @@
 package io.github.tellyteam.telly.ui.player
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import io.github.tellyteam.telly.R
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -96,7 +99,7 @@ internal fun SeriesEndCard(state: PlayerUiState, actions: PlayerActions) {
             Modifier.size(44.dp).clip(CircleShape).background(Telly.AccentSoft).border(1.5.dp, Telly.Accent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text("✓", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Telly.Accent)
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Telly.Accent, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
             Text("Last episode", fontSize = 13.sp, color = Telly.Muted)

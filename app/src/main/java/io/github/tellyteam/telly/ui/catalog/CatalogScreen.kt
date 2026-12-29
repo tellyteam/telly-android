@@ -1,5 +1,6 @@
 package io.github.tellyteam.telly.ui.catalog
 
+import io.github.tellyteam.telly.ui.home.PillButton
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,7 +77,6 @@ import io.github.tellyteam.telly.ui.components.PosterCard
 import io.github.tellyteam.telly.ui.components.SeeAllCard
 import io.github.tellyteam.telly.ui.theme.Telly
 import io.github.tellyteam.telly.ui.theme.TvTextField
-import io.github.tellyteam.telly.ui.theme.focusRing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -135,7 +134,7 @@ fun <T> CatalogScreen(
         Load.Idle, Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         is Load.Failed -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(groups.message, color = Telly.Muted)
-            Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp).focusRing()) { Text("Retry") }
+            PillButton("Try again", primary = true, onClick = onRetry, modifier = Modifier.padding(top = 12.dp))
         }
         is Load.Done ->
             if (DeviceKind.isTouch(LocalContext.current)) {
@@ -306,7 +305,8 @@ private fun <T> CategoryBrowser(
                 if (updating) Text("Updating…", fontSize = 11.sp, color = Telly.Muted)
             }
             TvTextField(
-                label = "🎤 Search ${title.lowercase()}",
+                label = "Search ${title.lowercase()}",
+                mic = true,
                 value = query,
                 placeholder = "OK to type or speak",
                 modifier = Modifier.padding(top = 12.dp, bottom = 10.dp).fillMaxWidth(),
@@ -424,7 +424,7 @@ private fun <T> CategoryBrowser(
                         category, newestMeta(items.size, noun, cells.newCount()),
                         cells, spec, favouriteSet, ::openTitle, onToggleFavourite, paneFocus, gridKey = selected,
                     ) {
-                        Chip(if (category in prefs.pinned) "Pinned ✓" else "Pin", category in prefs.pinned) { togglePin(category) }
+                        Chip(if (category in prefs.pinned) "Pinned" else "Pin", category in prefs.pinned) { togglePin(category) }
                         Spacer(Modifier.width(10.dp))
                         Sort.entries.filter { it != Sort.NEWEST || dated }.forEach { s -> Chip(s.label, sort == s) { sort = s } }
                     }
@@ -546,7 +546,7 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
             )
             .border(1.dp, if (on && !focused) Telly.Accent.copy(alpha = 0.35f) else Color.Transparent, Telly.SmallShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 5.dp),
+            .padding(horizontal = 11.dp, vertical = 9.dp),
     )
 }
 
@@ -574,7 +574,7 @@ private fun <T> PhoneCatalog(
             Text(seeAll?.let { "$title · $it" } ?: title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Telly.Text, maxLines = 1)
             Spacer(Modifier.weight(1f))
             if (updating) Text("Updating…", fontSize = 12.sp, color = Telly.Muted)
-            TvTextField(label = "🎤 Search ${title.lowercase()}", value = query, placeholder = "Tap to type", modifier = Modifier.width(280.dp), onChange = { query = it })
+            TvTextField(label = "Search ${title.lowercase()}", value = query, placeholder = "Tap to type", modifier = Modifier.width(280.dp), onChange = { query = it })
         }
         Box(Modifier.fillMaxSize()) {
             val covered = query.isNotBlank() || seeAll != null
