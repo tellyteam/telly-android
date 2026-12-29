@@ -108,6 +108,12 @@ class PlayerActivity : ComponentActivity() {
     private var lastDurationMs = C.TIME_UNSET
 
     /**
+     * Where a film or episode was paused when telly was left (ms), or null if it was playing: the
+     * player is made afresh on return, and stays paused there. Live TV always comes back playing.
+     */
+    private var pausedAt: Long? = null
+
+    /**
      * Stalls (StallAdvice): when the current one began, whether this stream has played since it was
      * (re)started, when it last became ready, and reconnections in a row. Elapsed-realtime ms.
      */
@@ -153,6 +159,7 @@ class PlayerActivity : ComponentActivity() {
         heading = intent.getStringExtra(EXTRA_HEADING) ?: if (live) "Live TV" else LastWatchedStore.FILM
         seriesId = intent.getStringExtra(EXTRA_SERIES_ID)
         index = (savedInstanceState?.getInt(EXTRA_INDEX) ?: intent.getIntExtra(EXTRA_INDEX, 0)).coerceIn(items.indices)
+        pausedAt = savedInstanceState?.getLong(EXTRA_PAUSED_AT, -1)?.takeIf { it >= 0 }
         provider = runCatching { container.activeProvider()?.provider }.getOrNull()
         ui.live = live
         ui.touch = DeviceKind.isTouch(this)
@@ -200,10 +207,15 @@ class PlayerActivity : ComponentActivity() {
             playLive(index, announce = false)
         } else {
             // The whole season is queued so episodes follow on; resume the chosen one where it was left.
-            p.setMediaItems(items.map(::mediaItem), index, progress.resumePosition(items[index].streamUrl))
+            val paused = pausedAt
+            p.setMediaItems(items.map(::mediaItem), index, paused ?: progress.resumePosition(items[index].streamUrl))
             p.prepare()
-            p.playWhenReady = true
+            p.playWhenReady = paused == null
             onItemChanged()
+            if (paused != null) {
+                ui.playing = false
+                showOverlay() // so it's clear why the picture is still
+            }
         }
         handler.post(tick)
     }
@@ -212,6 +224,7 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         handler.removeCallbacksAndMessages(null)
         saveProgress()
+        pausedAt = player?.let(::pausedPosition)
         player?.release()
         player = null
         updateKeepAwake()
@@ -220,7 +233,14 @@ class PlayerActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(EXTRA_INDEX, index)
+        // Before Android 9 this runs ahead of onStop, while the player is still there.
+        val at = player.let { if (it != null) pausedPosition(it) else pausedAt }
+        if (at != null) outState.putLong(EXTRA_PAUSED_AT, at)
     }
+
+    /** Where [p] is paused, or stopped at the end; null while it's playing, and for live TV. */
+    private fun pausedPosition(p: ExoPlayer): Long? =
+        p.currentPosition.takeIf { !live && (!p.playWhenReady || p.playbackState == Player.STATE_ENDED) }
 
     // ---- Keys ----
 
@@ -647,7 +667,7 @@ class PlayerActivity : ComponentActivity() {
             if (playbackState == Player.STATE_ENDED && !live) {
                 // Ran to the end of the playlist: the season's last episode is watched.
                 player?.let { p -> if (lastDurationMs != C.TIME_UNSET) progress.markFinished(items[p.currentMediaItemIndex].streamUrl, lastDurationMs) }
-                if (afterSeason != null && PlaybackRules.advanceAtEnd(true, playbackSettings.autoNext, promptDismissed)) startAfterSeason() else showOverlay()
+                if (afterSeason != null && player?.playWhenReady == true && PlaybackRules.advanceAtEnd(true, playbackSettings.autoNext, promptDismissed)) startAfterSeason() else showOverlay()
             }
             val now = SystemClock.elapsedRealtime()
             when (playbackState) {
@@ -872,6 +892,7 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_INDEX = "index"
+        private const val EXTRA_PAUSED_AT = "pausedAt"
         private const val EXTRA_LIVE = "live"
         private const val EXTRA_HEADING = "heading"
         private const val EXTRA_SERIES_ID = "seriesId"
