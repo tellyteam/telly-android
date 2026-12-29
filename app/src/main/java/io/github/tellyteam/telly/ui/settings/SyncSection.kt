@@ -211,7 +211,7 @@ fun SyncSection(
                 PillButton(if (linking) "Linking…" else "Link", primary = true, onClick = { if (!linking && code.isNotBlank()) link(code) })
             }
         }
-        error?.let { Text(it, fontSize = 13.sp, color = Telly.Accent, modifier = Modifier.widthIn(max = 560.dp)) }
+        error?.let { Text(it, fontSize = 13.sp, color = Telly.Error, modifier = Modifier.widthIn(max = 560.dp)) }
     }
 }
 
@@ -268,7 +268,7 @@ private fun BuyPlus(status: SyncStatus, onRefresh: suspend () -> Unit, onCheckou
                 }
             })
         }
-        error?.let { Text(it, fontSize = 13.sp, color = Telly.Accent) }
+        error?.let { Text(it, fontSize = 13.sp, color = Telly.Error) }
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,9 +27,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import io.github.tellyteam.telly.R
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
@@ -50,6 +53,7 @@ object Telly {
     val AccentSoft = Color(0x294FC3F7) // ~16% accent, for selected/focused fills
     val LogoTile = Color(0xFFEEF2F6) // channel logos read better on a pale tile
     val Warning = Color(0xFFFFB74D) // what an unencrypted connection exposes
+    val Error = Color(0xFFFF9287) // something that didn't work; blue is for focus, selection and progress
 
     val CardShape = RoundedCornerShape(10.dp)
     val ControlShape = RoundedCornerShape(12.dp)
@@ -76,9 +80,14 @@ private val colors = darkColorScheme(
     onBackground = Telly.Text,
     surface = Telly.Surface,
     onSurface = Telly.Text,
+    secondary = Telly.Accent,
+    onSecondary = Telly.AccentInk,
+    secondaryContainer = Telly.SurfaceHigh,
+    onSecondaryContainer = Telly.Text,
     surfaceVariant = Telly.SurfaceHigh,
     onSurfaceVariant = Telly.Muted,
     outline = Telly.Line,
+    error = Telly.Error,
 )
 
 private val shapes = Shapes(
@@ -89,9 +98,24 @@ private val shapes = Shapes(
     extraLarge = Telly.ControlShape,
 )
 
+/**
+ * Roboto as drawn. Material's own styles add space between letters and a fixed 24sp line, which every
+ * Text here that only sets a size would inherit; the line height follows the text's size instead.
+ */
+private val typography = Typography().run {
+    fun TextStyle.plain() = copy(letterSpacing = 0.sp, lineHeight = 1.35.em)
+    Typography(
+        displayLarge.plain(), displayMedium.plain(), displaySmall.plain(),
+        headlineLarge.plain(), headlineMedium.plain(), headlineSmall.plain(),
+        titleLarge.plain(), titleMedium.plain(), titleSmall.plain(),
+        bodyLarge.plain(), bodyMedium.plain(), bodySmall.plain(),
+        labelLarge.plain(), labelMedium.plain(), labelSmall.plain(),
+    )
+}
+
 @Composable
 fun TellyTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, shapes = shapes, content = content)
+    MaterialTheme(colorScheme = colors, shapes = shapes, typography = typography, content = content)
 }
 
 /**
