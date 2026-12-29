@@ -58,6 +58,8 @@ fun TvTextField(
     mic: Boolean = false,
     /** Lets a screen give this field the initial focus. */
     focusRequester: FocusRequester? = null,
+    /** On touch: a ✕ at the end while there's text, to empty the field. */
+    onClear: (() -> Unit)? = null,
     onChange: (String) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
@@ -74,6 +76,7 @@ fun TvTextField(
             onValueChange = onChange,
             label = { Text(label) },
             singleLine = true,
+            trailingIcon = if (onClear != null && value.isNotEmpty()) ({ ClearButton(onClear) }) else null,
             visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = {
@@ -98,25 +101,28 @@ fun TvTextField(
         )
         LaunchedEffect(Unit) { fieldFocus.requestFocus() }
     } else {
-        Column(
+        Row(
             modifier
                 .focusRequester(rowFocus)
                 .focusRing()
                 .clip(RoundedCornerShape(8.dp))
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                .clickable { editing = true }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .clickable { editing = true },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (mic) Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Telly.Muted, modifier = Modifier.size(13.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium, color = Telly.Muted)
+            Column(Modifier.weight(1f, fill = onClear != null).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (mic) Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Telly.Muted, modifier = Modifier.size(13.dp))
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = Telly.Muted)
+                }
+                Text(
+                    shown.ifEmpty { placeholder ?: " " },
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    color = if (shown.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
             }
-            Text(
-                shown.ifEmpty { placeholder ?: " " },
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                color = if (shown.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            )
+            if (onClear != null && value.isNotEmpty()) ClearButton(onClear)
         }
         LaunchedEffect(returnFocus) {
             if (returnFocus) {
@@ -125,4 +131,14 @@ fun TvTextField(
             }
         }
     }
+}
+
+@Composable
+private fun ClearButton(onClear: () -> Unit) {
+    Icon(
+        painterResource(R.drawable.ic_close),
+        contentDescription = "Clear",
+        tint = Telly.Muted,
+        modifier = Modifier.size(48.dp).clip(Telly.ControlShape).clickable(onClick = onClear).padding(14.dp),
+    )
 }
