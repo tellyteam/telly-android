@@ -2,6 +2,7 @@ package io.github.tellyteam.telly.ui
 
 import io.github.tellyteam.telly.ui.setup.FirstRunTitle
 import io.github.tellyteam.telly.ui.home.PillButton
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.widget.Toast
@@ -73,6 +74,10 @@ class MainActivity : ComponentActivity() {
         // The launch theme shows the telly wordmark while starting; swap back before drawing the UI.
         setTheme(R.style.Theme_Telly)
         super.onCreate(savedInstanceState)
+        if (isRepeatLaunch()) {
+            finish()
+            return
+        }
         window.setBackgroundDrawableResource(R.color.background)
         // On a phone the pages stay upright, as on iPhone; only the player turns sideways.
         if (DeviceKind.isPhone(this)) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -164,6 +169,14 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * True when telly is already open under this screen. Opened from the installer after an update,
+     * telly's task starts with a different intent from the Fire TV home tile's, so Android puts a
+     * second main screen (with its own catalogue in memory) on top at the next press of the tile.
+     * Closing it goes back to whatever was open, the player included.
+     */
+    private fun isRepeatLaunch(): Boolean = !isTaskRoot && intent.action == Intent.ACTION_MAIN
 
     @Composable
     private fun Browse(vm: MainViewModel, s: UiState.Ready) {
