@@ -5,13 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,70 +95,65 @@ internal fun SetupSteps(
         else (onCancel ?: onBack)?.invoke()
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            TellyWordmark(fontSize = 40.sp)
-            when (step) {
-                Step.KIND -> {
-                    Title("Add your provider")
-                    if (onStopSync != null) Hint("This TV is linked with your other devices. Add your provider to pick up where you left off on them: the same one, signed in the same way.")
-                    val choices = @Composable {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PillButton("A server, username and password", primary = true, onClick = { onKind(true); trail.add(step); step = Step.SERVER }, modifier = Modifier.focusRequester(focus))
-                            PillButton("A playlist link (M3U)", primary = false, onClick = { onKind(false); trail.add(step); step = Step.URL })
-                        }
-                    }
-                    if (join == null) {
-                        Hint("What did your TV provider give you?")
-                        choices()
-                        Hint("Your details stay on this TV, and are sent only to your provider.")
-                    } else {
-                        // The code beside the choices. It isn't focusable, so the remote moves between the buttons as before.
-                        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(196.dp)) {
-                                QrCode(join.url, size = 150.dp)
-                                Text(if (linking) "Linking…" else "Scan with your phone to enter your details there.", fontSize = 14.sp, color = Telly.Muted)
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-                                Hint("Or enter what your TV provider gave you here:")
-                                choices()
-                            }
-                        }
-                        Hint("Typed here, your details stay on this TV and go only to your provider. Sent from your phone, they're sealed so only this TV can read them.")
-                    }
-                    notice?.let { Text(it, fontSize = 15.sp, color = Telly.Accent) }
-                    if (onBack != null) PillButton("Back", primary = false, onClick = onBack)
-                }
-                Step.SERVER -> Field("Server address", "As your provider gave it, with its port: for example example.com:8080.", server, KeyboardType.Uri, onServer, focus, ::next)
-                Step.USERNAME -> Field("Username", "Your provider's username for you.", username, KeyboardType.Text, onUsername, focus, ::next)
-                Step.PASSWORD -> Field("Password", "It stays on this TV, and is sent only to your provider.", password, KeyboardType.Password, onPassword, focus, ::next)
-                Step.URL -> Field("Playlist address", "The M3U link your provider gave you.", url, KeyboardType.Uri, onUrl, focus, ::next)
-                Step.REVIEW -> {
-                    Title(if (existing == null) "Check and connect" else "Your provider")
-                    if (reviewRequest > 0) Hint("Sent from your phone. Check the details, then connect: nothing is saved until you do.")
-                    notice?.let { Text(it, fontSize = 15.sp, color = Telly.Accent) }
-                    if (name.isNotBlank()) Detail("Name", name, null)
-                    if (useXtream) {
-                        Detail("Server", server) { change(Step.SERVER) }
-                        Detail("Username", username) { change(Step.USERNAME) }
-                        Detail("Password", "•".repeat(password.length.coerceAtMost(12))) { change(Step.PASSWORD) }
-                    } else {
-                        Detail("Playlist", url) { change(Step.URL) }
-                    }
-                    CleartextSwitch(allowCleartext, onCleartext)
+    FirstRunPage {
+        TellyWordmark(fontSize = 40.sp)
+        when (step) {
+            Step.KIND -> {
+                FirstRunTitle("Add your provider")
+                if (onStopSync != null) Hint("This TV is linked with your other devices. Add your provider to pick up where you left off on them: the same one, signed in the same way.")
+                val choices = @Composable {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PillButton("Connect", primary = true, onClick = { if (canConnect) onConnect() }, modifier = Modifier.focusRequester(focus))
-                        if (onForget != null) PillButton("Remove provider", primary = false, onClick = onForget)
-                        if (onCancel != null) PillButton("Cancel", primary = false, onClick = onCancel)
+                        PillButton("A server, username and password", primary = true, onClick = { onKind(true); trail.add(step); step = Step.SERVER }, modifier = Modifier.focusRequester(focus))
+                        PillButton("A playlist link (M3U)", primary = false, onClick = { onKind(false); trail.add(step); step = Step.URL })
                     }
-                    if (onStopSync != null) {
-                        Text("This device is linked with your other devices", fontSize = 16.sp, color = Telly.Text, modifier = Modifier.padding(top = 16.dp))
-                        Hint("Add your provider to pick up where you left off on them. Use the same one, signed in the same way.")
-                        PillButton("Stop syncing on this device", primary = false, onClick = onStopSync)
+                }
+                if (join == null) {
+                    Hint("What did your TV provider give you?")
+                    choices()
+                    Hint("Your details stay on this TV, and are sent only to your provider.")
+                } else {
+                    // The code beside the choices. It isn't focusable, so the remote moves between the buttons as before.
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.width(196.dp)) {
+                            QrCode(join.url, size = 150.dp)
+                            Text(if (linking) "Linking…" else "Scan with your phone to enter your details there.", fontSize = 14.sp, color = Telly.Muted)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                            Hint("Or enter what your TV provider gave you here:")
+                            choices()
+                        }
                     }
+                    Hint("Typed here, your details stay on this TV and go only to your provider. Sent from your phone, they're sealed so only this TV can read them.")
+                }
+                notice?.let { Text(it, fontSize = 15.sp, color = Telly.Error) }
+                if (onBack != null) PillButton("Back", primary = false, onClick = onBack)
+            }
+            Step.SERVER -> Field("Server address", "As your provider gave it, with its port: for example example.com:8080.", server, KeyboardType.Uri, onServer, focus, ::next)
+            Step.USERNAME -> Field("Username", "Your provider's username for you.", username, KeyboardType.Text, onUsername, focus, ::next)
+            Step.PASSWORD -> Field("Password", "It stays on this TV, and is sent only to your provider.", password, KeyboardType.Password, onPassword, focus, ::next)
+            Step.URL -> Field("Playlist address", "The M3U link your provider gave you.", url, KeyboardType.Uri, onUrl, focus, ::next)
+            Step.REVIEW -> {
+                FirstRunTitle(if (existing == null) "Check and connect" else "Your provider")
+                if (reviewRequest > 0) Hint("Sent from your phone. Check the details, then connect: nothing is saved until you do.")
+                notice?.let { Text(it, fontSize = 15.sp, color = Telly.Error) }
+                if (name.isNotBlank()) Detail("Name", name, null)
+                if (useXtream) {
+                    Detail("Server", server) { change(Step.SERVER) }
+                    Detail("Username", username) { change(Step.USERNAME) }
+                    Detail("Password", "•".repeat(password.length.coerceAtMost(12))) { change(Step.PASSWORD) }
+                } else {
+                    Detail("Playlist", url) { change(Step.URL) }
+                }
+                CleartextSwitch(allowCleartext, onCleartext)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PillButton("Connect", primary = true, onClick = { if (canConnect) onConnect() }, modifier = Modifier.focusRequester(focus))
+                    if (onForget != null) PillButton("Remove provider", primary = false, onClick = onForget)
+                    if (onCancel != null) PillButton("Cancel", primary = false, onClick = onCancel)
+                }
+                if (onStopSync != null) {
+                    Text("This device is linked with your other devices", fontSize = 16.sp, color = Telly.Text, modifier = Modifier.padding(top = 16.dp))
+                    Hint("Add your provider to pick up where you left off on them. Use the same one, signed in the same way.")
+                    PillButton("Stop syncing on this device", primary = false, onClick = onStopSync)
                 }
             }
         }
@@ -171,14 +161,11 @@ internal fun SetupSteps(
 }
 
 @Composable
-private fun Title(text: String) = Text(text, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Telly.Text)
-
-@Composable
 private fun Hint(text: String) = Text(text, fontSize = 15.sp, color = Telly.Muted)
 
 @Composable
 private fun Field(label: String, hint: String, value: String, type: KeyboardType, onChange: (String) -> Unit, focus: FocusRequester, onNext: () -> Unit) {
-    Title(label)
+    FirstRunTitle(label)
     Hint(hint)
     TvTextField(label, value, type, isPassword = type == KeyboardType.Password, modifier = Modifier.fillMaxWidth(), focusRequester = focus, onChange = onChange)
     PillButton("Next", primary = true, onClick = { if (value.isNotBlank()) onNext() })

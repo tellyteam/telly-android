@@ -1,5 +1,7 @@
 package io.github.tellyteam.telly.ui
 
+import io.github.tellyteam.telly.ui.setup.FirstRunTitle
+import io.github.tellyteam.telly.ui.home.PillButton
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.widget.Toast
@@ -10,10 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -67,7 +67,6 @@ import io.github.tellyteam.telly.ui.setup.SetupScreen
 import io.github.tellyteam.telly.ui.setup.WelcomeScreen
 import io.github.tellyteam.telly.ui.theme.TellyTheme
 import io.github.tellyteam.telly.ui.theme.TellyWordmark
-import io.github.tellyteam.telly.ui.theme.focusRing
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -409,11 +408,11 @@ private fun Centered(content: @Composable () -> Unit) {
 private fun FailedScreen(message: String, onRetry: () -> Unit, onEdit: () -> Unit) {
     val retryFocus = remember { FocusRequester() }
     Centered {
-        Text("Couldn't load channels", style = MaterialTheme.typography.headlineSmall)
+        FirstRunTitle("Couldn't load channels")
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus).focusRing()) { Text("Retry") }
-            OutlinedButton(onClick = onEdit, modifier = Modifier.focusRing()) { Text("Edit provider") }
+            PillButton("Try again", primary = true, onClick = onRetry, modifier = Modifier.focusRequester(retryFocus))
+            PillButton("Edit provider", primary = false, onClick = onEdit)
         }
     }
     LaunchedEffect(Unit) { retryFocus.requestFocus() }

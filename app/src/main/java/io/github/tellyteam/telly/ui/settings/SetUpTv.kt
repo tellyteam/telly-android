@@ -1,5 +1,6 @@
 package io.github.tellyteam.telly.ui.settings
 
+import io.github.tellyteam.telly.ui.home.PillButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,8 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -70,12 +69,12 @@ fun SetUpTvScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Set up a TV", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Telly.Text)
+            Text("Set up a TV", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Telly.Text)
             val scanned = join
             when {
                 sent -> {
                     Text("Sent. Check the details on your TV and connect.", fontSize = 16.sp, color = Telly.Text)
-                    Button(onClick = onClose) { Text("Done") }
+                    PillButton("Done", primary = true, onClick = onClose)
                 }
                 scanned == null -> {
                     Text("On the TV, open telly and start setting up. Then scan the QR code it shows.", fontSize = 16.sp, color = Telly.Muted)
@@ -94,13 +93,13 @@ fun SetUpTvScreen(
                         },
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Telly.Surface),
                     )
-                    if (unknown) Text("That isn't a telly code. Scan the QR code on the TV's setup screen.", fontSize = 14.sp, color = Telly.Accent)
+                    if (unknown) Text("That isn't a telly code. Scan the QR code on the TV's setup screen.", fontSize = 14.sp, color = Telly.Error)
                     Text(
                         "No telly here yet? The TV's QR code also opens a web page to type your details on.",
                         fontSize = 13.sp,
                         color = Telly.Faint,
                     )
-                    OutlinedButton(onClick = onClose) { Text("Cancel") }
+                    PillButton("Cancel", primary = false, onClick = onClose)
                 }
                 else -> {
                     val offerLink = canLink
@@ -144,11 +143,13 @@ fun SetUpTvScreen(
                         fontSize = 13.sp,
                         color = Telly.Warning,
                     )
-                    error?.let { Text(it, fontSize = 14.sp, color = Telly.Accent) }
+                    error?.let { Text(it, fontSize = 14.sp, color = Telly.Error) }
                     val providerId = chosen.takeIf { sendProvider && offerProvider }
                     val ready = (link && offerLink) || providerId != null
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
+                        PillButton(
+                            if (sending) "Sending…" else "Send",
+                            primary = true,
                             enabled = ready && !sending,
                             onClick = {
                                 sending = true
@@ -163,8 +164,8 @@ fun SetUpTvScreen(
                                     sending = false
                                 }
                             },
-                        ) { Text(if (sending) "Sending…" else "Send") }
-                        OutlinedButton(onClick = { join = null; error = null }) { Text("Scan again") }
+                        )
+                        PillButton("Scan again", primary = false, onClick = { join = null; error = null })
                     }
                 }
             }

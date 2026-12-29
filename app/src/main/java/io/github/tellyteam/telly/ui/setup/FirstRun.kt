@@ -1,5 +1,7 @@
 package io.github.tellyteam.telly.ui.setup
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -41,14 +43,26 @@ import io.github.tellyteam.telly.ui.theme.TvTextField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The first run's page: one column, the same on every device, scrolling on a phone. */
+/** The first run's and setup's page: one column, the same on every device, scrolling on a phone. */
 @Composable
-private fun FirstRunPage(content: @Composable () -> Unit) {
+internal fun FirstRunPage(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 48.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = if (DeviceKind.isTv(LocalContext.current)) 32.dp else 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+        Column(Modifier.widthIn(max = 620.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
+    }
+}
+
+@Composable
+internal fun FirstRunTitle(text: String) = Text(text, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Telly.Text)
+
+/** One line of a list: the words keep clear of the dot when they wrap. */
+@Composable
+private fun Point(text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.padding(top = 8.dp).size(5.dp).background(Telly.Muted, CircleShape))
+        Text(text, fontSize = 16.sp, color = Telly.Text)
     }
 }
 
@@ -60,15 +74,15 @@ private fun FirstRunPage(content: @Composable () -> Unit) {
 fun WelcomeScreen(canJoin: Boolean, onSetUp: () -> Unit, onJoin: () -> Unit) {
     val first = remember { FocusRequester() }
     FirstRunPage {
-        TellyWordmark(fontSize = 48.sp)
-        Text("Welcome to telly", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Telly.Text)
+        TellyWordmark(fontSize = 40.sp)
+        FirstRunTitle("Welcome to telly")
         Text("Watch the TV you already pay for, on all your devices.", fontSize = 18.sp, color = Telly.Muted)
         Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 "No ads, no accounts, no tracking.",
                 "Your login is never part of sync, and goes to another device only when you send it.",
                 "Pick up where you left off on your other devices.",
-            ).forEach { Text("•  $it", fontSize = 16.sp, color = Telly.Text) }
+            ).forEach { Point(it) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PillButton("Set up telly", primary = true, onClick = onSetUp, modifier = Modifier.focusRequester(first))
@@ -124,7 +138,7 @@ fun JoinScreen(
     )
 
     FirstRunPage {
-        Text("Join your other devices", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Telly.Text)
+        FirstRunTitle("Join your other devices")
         Text("Syncing is part of telly Plus. Without it, each device keeps its own progress.", fontSize = 16.sp, color = Telly.Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
             QrCode(join.url, size = 170.dp)
@@ -149,7 +163,7 @@ fun JoinScreen(
                 PillButton(if (linking) "Linking…" else "Link", primary = true, onClick = { if (!linking && code.isNotBlank()) link(code) })
             }
         }
-        error?.let { Text(it, fontSize = 14.sp, color = Telly.Accent) }
+        error?.let { Text(it, fontSize = 14.sp, color = Telly.Error) }
         Text(
             "Provider logins are never part of sync. Send yours from your phone when you link, sealed so only this device can read it, or sign in on this device next.",
             fontSize = 13.sp,
@@ -200,7 +214,7 @@ fun PlusOfferScreen(checkout: suspend () -> String, refresh: suspend () -> Unit,
 
     Box(Modifier.fillMaxSize().background(Telly.Background)) {
         FirstRunPage {
-            Text("telly Plus", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Telly.Text)
+            FirstRunTitle("telly Plus")
             Text("Pick up where you left off on your other devices: your phone, tablet and other TVs.", fontSize = 18.sp, color = Telly.Muted)
             Text("Free for 3 days, then £4.99 a year, for every device in your household. Everything else in telly stays free.", fontSize = 16.sp, color = Telly.Text)
             val shown = link
@@ -219,7 +233,7 @@ fun PlusOfferScreen(checkout: suspend () -> String, refresh: suspend () -> Unit,
                 if (shown == null) PillButton(if (asking) "Getting a link…" else "Get telly Plus", primary = true, onClick = ::get, modifier = Modifier.focusRequester(first))
                 PillButton(if (shown == null) "Not now" else "Done", primary = false, onClick = onClose, modifier = Modifier.focusRequester(done))
             }
-            error?.let { Text(it, fontSize = 14.sp, color = Telly.Accent) }
+            error?.let { Text(it, fontSize = 14.sp, color = Telly.Error) }
             Text("You'll find it later in Settings → Sync.", fontSize = 13.sp, color = Telly.Faint)
         }
     }

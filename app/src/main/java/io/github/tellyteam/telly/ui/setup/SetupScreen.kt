@@ -1,19 +1,15 @@
 package io.github.tellyteam.telly.ui.setup
 
+import io.github.tellyteam.telly.ui.detail.ChoiceChip
+import io.github.tellyteam.telly.ui.home.PillButton
+import androidx.compose.foundation.layout.FlowRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,99 +145,83 @@ fun SetupScreen(
         return
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            TellyWordmark(fontSize = 48.sp)
-            Text(if (existing == null) "Add your provider" else "Your provider", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "Sign in with the details your TV provider gave you. They're stored encrypted on this device and sent only to your provider.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    FirstRunPage {
+        TellyWordmark(fontSize = 40.sp)
+        FirstRunTitle(if (existing == null) "Add your provider" else "Your provider")
+        Text(
+            "Sign in with the details your TV provider gave you. They're stored encrypted on this device and sent only to your provider.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilterChip(selected = useXtream, onClick = { useXtream = true }, label = { Text("Username and password") }, modifier = Modifier.focusRing())
-                FilterChip(selected = !useXtream, onClick = { useXtream = false }, label = { Text("Playlist link") }, modifier = Modifier.focusRing())
-            }
-            // Below the choices on a phone or tablet: the details may be on another device.
-            if (join != null) {
-                val code = rememberJoinCode("setup", active = !linking, collect = join, onMessage = ::receive, onError = { notice = it })
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    QrCode(code.url, size = 120.dp)
-                    Text(
-                        if (linking) "Linking…" else "Details on another phone or computer? Scan this with it to enter them there, sealed so only this device can read them.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            notice?.let { Text(it, color = Telly.Accent) }
-            if (reviewRequest > 0) Text("Sent from your other device: check the details, then connect.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-            TvTextField("Name (optional)", name, modifier = Modifier.fillMaxWidth()) { name = it }
-            if (useXtream) {
-                TvTextField("Server, e.g. https://example.com:8080", server, KeyboardType.Uri, modifier = Modifier.fillMaxWidth()) { server = it }
-                TvTextField("Username", username, modifier = Modifier.fillMaxWidth()) { username = it }
-                TvTextField("Password", password, KeyboardType.Password, isPassword = !showPassword, modifier = Modifier.fillMaxWidth()) { password = it }
-                FilterChip(
-                    selected = showPassword,
-                    onClick = { showPassword = !showPassword },
-                    label = { Text(if (showPassword) "Hide password" else "Show password") },
-                    modifier = Modifier.focusRing(),
-                )
-            } else {
-                TvTextField("Playlist URL", url, KeyboardType.Uri, modifier = Modifier.fillMaxWidth()) { url = it }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                // Turning it on takes a second press, once the warning has been on screen.
-                Switch(
-                    checked = allowCleartext,
-                    onCheckedChange = {
-                        when {
-                            !it -> allowCleartext = false
-                            confirmCleartext -> { allowCleartext = true; confirmCleartext = false }
-                            else -> confirmCleartext = true
-                        }
-                    },
-                    modifier = Modifier.focusRing(),
-                )
-                Column {
-                    Text(if (confirmCleartext) "Press again to allow unencrypted HTTP" else "Allow unencrypted HTTP")
-                    Text(
-                        when {
-                            allowCleartext || confirmCleartext -> "Not encrypted. Anyone on the same network or along the way to your provider can read your username, password and what you watch."
-                            else -> "Only if your provider has no HTTPS. Your login and what you watch would be sent unencrypted."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (allowCleartext || confirmCleartext) Telly.Warning else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Button(
-                    enabled = canConnect,
-                    modifier = Modifier.focusRing(),
-                    onClick = { onConnect(provider()) },
-                ) { Text("Connect") }
-                if (onBack != null) OutlinedButton(onClick = onBack, modifier = Modifier.focusRing()) { Text("Back") }
-                if (onForget != null) {
-                    OutlinedButton(onClick = onForget, modifier = Modifier.focusRing()) { Text("Remove provider") }
-                }
-            }
-            if (onStopSync != null && existing == null && onCancel == null) {
-                Text("This device is linked with your other devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ChoiceChip("Username and password", selected = useXtream) { useXtream = true }
+            ChoiceChip("Playlist link", selected = !useXtream) { useXtream = false }
+        }
+        // Below the choices on a phone or tablet: the details may be on another device.
+        if (join != null) {
+            val code = rememberJoinCode("setup", active = !linking, collect = join, onMessage = ::receive, onError = { notice = it })
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                QrCode(code.url, size = 120.dp)
                 Text(
-                    "Add your provider to pick up where you left off on them. Use the same one, signed in the same way.",
+                    if (linking) "Linking…" else "Details on another phone or computer? Scan this with it to enter them there, sealed so only this device can read them.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = onStopSync, modifier = Modifier.focusRing()) { Text("Stop syncing on this device") }
             }
+        }
+        notice?.let { Text(it, color = Telly.Error) }
+        if (reviewRequest > 0) Text("Sent from your other device: check the details, then connect.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        TvTextField("Name (optional)", name, modifier = Modifier.fillMaxWidth()) { name = it }
+        if (useXtream) {
+            TvTextField("Server, e.g. https://example.com:8080", server, KeyboardType.Uri, modifier = Modifier.fillMaxWidth()) { server = it }
+            TvTextField("Username", username, modifier = Modifier.fillMaxWidth()) { username = it }
+            TvTextField("Password", password, KeyboardType.Password, isPassword = !showPassword, modifier = Modifier.fillMaxWidth()) { password = it }
+            ChoiceChip(if (showPassword) "Hide password" else "Show password", selected = showPassword) { showPassword = !showPassword }
+        } else {
+            TvTextField("Playlist URL", url, KeyboardType.Uri, modifier = Modifier.fillMaxWidth()) { url = it }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Turning it on takes a second press, once the warning has been on screen.
+            Switch(
+                checked = allowCleartext,
+                onCheckedChange = {
+                    when {
+                        !it -> allowCleartext = false
+                        confirmCleartext -> { allowCleartext = true; confirmCleartext = false }
+                        else -> confirmCleartext = true
+                    }
+                },
+                modifier = Modifier.focusRing(),
+            )
+            Column {
+                Text(if (confirmCleartext) "Press again to allow unencrypted HTTP" else "Allow unencrypted HTTP")
+                Text(
+                    when {
+                        allowCleartext || confirmCleartext -> "Not encrypted. Anyone on the same network or along the way to your provider can read your username, password and what you watch."
+                        else -> "Only if your provider has no HTTPS. Your login and what you watch would be sent unencrypted."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (allowCleartext || confirmCleartext) Telly.Warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PillButton("Connect", primary = true, enabled = canConnect, onClick = { onConnect(provider()) })
+            if (onBack != null) PillButton("Back", primary = false, onClick = onBack)
+            if (onForget != null) PillButton("Remove provider", primary = false, onClick = onForget)
+        }
+        if (onStopSync != null && existing == null && onCancel == null) {
+            Text("This device is linked with your other devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
+            Text(
+                "Add your provider to pick up where you left off on them. Use the same one, signed in the same way.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            PillButton("Stop syncing on this device", primary = false, onClick = onStopSync)
         }
     }
 }
